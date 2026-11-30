@@ -124,6 +124,7 @@ fun <T> PollingCards(
     fetch: suspend (MikrotikClient) -> List<T>,
     emptyText: String,
     itemKey: (T) -> String,
+    fetchWinbox: (suspend (id.mikroku.winbox.WinboxClient) -> List<T>)? = null,
     itemContent: @Composable (T, () -> Unit) -> Unit
 ) {
     var rows by remember(resetKey) { mutableStateOf<List<T>?>(null) }
@@ -132,7 +133,11 @@ fun <T> PollingCards(
     LaunchedEffect(manager, resetKey, tick) {
         while (isActive) {
             try {
-                rows = manager.run { fetch(it) }
+                rows = if (manager.isWinbox && fetchWinbox != null) {
+                    manager.runWinbox { fetchWinbox(it) }
+                } else {
+                    manager.run { fetch(it) }
+                }
                 error = null
             } catch (e: Exception) {
                 error = friendlyError(e)

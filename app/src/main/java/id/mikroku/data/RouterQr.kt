@@ -20,7 +20,9 @@ data class ParsedRouterQr(
     val host: String,
     val port: Int?,
     val username: String,
-    val useSsl: Boolean?
+    val useSsl: Boolean?,
+    /** Metode koneksi ("API"/"API_SSL"/"WINBOX"); null = tidak disebutkan QR. */
+    val method: String? = null
 )
 
 /**
@@ -36,7 +38,7 @@ object RouterQr {
         fun enc(v: String) = URLEncoder.encode(v, "UTF-8")
         return "mikroku://add?name=${enc(profile.name)}&host=${enc(profile.host)}" +
             "&port=${profile.port}&user=${enc(profile.username)}" +
-            "&ssl=${if (profile.useSsl) "1" else "0"}"
+            "&ssl=${if (profile.useSsl) "1" else "0"}&method=${profile.connMethod.name}"
     }
 
     /** Urai isi QR/teks tempel. Null bila format tidak dikenali. */
@@ -63,6 +65,9 @@ object RouterQr {
                     "1" -> true
                     "0" -> false
                     else -> null
+                },
+                method = params["method"]?.trim()?.uppercase()?.takeIf {
+                    it in setOf("API", "API_SSL", "WINBOX")
                 }
             )
         }
@@ -88,7 +93,8 @@ object RouterQr {
                 host = host,
                 port = port,
                 username = userPart.trim(),
-                useSsl = null
+                useSsl = null,
+                method = "WINBOX" // tautan winbox:// memang untuk jalur WinBox
             )
         }
         return null

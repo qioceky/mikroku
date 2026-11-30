@@ -326,7 +326,8 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
             manager = manager, resetKey = "ip", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchIpAddresses(it) },
             emptyText = "Tidak ada alamat IP terpasang.",
-            itemKey = { it.id }
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchIpAddresses(it) }
         ) { e, onChanged ->
             NeoCard {
                 Row {

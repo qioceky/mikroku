@@ -72,7 +72,7 @@ fun RouterDetailScreen(
         connectError = null
         connected = false
         try {
-            manager.client()
+            manager.warmUp()
             connected = true
         } catch (e: Exception) {
             connectError = friendlyError(e)
@@ -213,7 +213,7 @@ private fun DashboardTab(manager: SessionManager, profile: RouterProfile) {
     LaunchedEffect(manager) {
         while (isActive) {
             try {
-                val d = manager.run { MonitorRepo.fetchDashboard(it) }
+                val d = manager.fetchDashboard()
                 data = d
                 error = null
                 d.cpuLoad?.let { v ->
@@ -379,13 +379,17 @@ private fun DashboardTab(manager: SessionManager, profile: RouterProfile) {
                     NeoButton("Batal", Modifier.weight(1f), fill = CardFill) { confirmReboot = false }
                     NeoButton("Ya, Reboot", Modifier.weight(1f), fill = MikroRed, textColor = Color.White) {
                         confirmReboot = false
-                        rebootMsg = "Perintah reboot terkirim…"
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                            try {
-                                MonitorRepo.reboot(manager.client())
-                            } catch (e: Exception) {
-                                // Router menutup koneksi saat reboot — itu tanda berhasil, bukan gagal.
-                                // Polling berikutnya menyambung ulang sendiri setelah router menyala.
+                        if (manager.isWinbox) {
+                            rebootMsg = "Reboot belum tersedia lewat WinBox — gunakan metode API/API-SSL."
+                        } else {
+                            rebootMsg = "Perintah reboot terkirim…"
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                try {
+                                    MonitorRepo.reboot(manager.client())
+                                } catch (e: Exception) {
+                                    // Router menutup koneksi saat reboot — itu tanda berhasil, bukan gagal.
+                                    // Polling berikutnya menyambung ulang sendiri setelah router menyala.
+                                }
                             }
                         }
                     }
@@ -449,7 +453,7 @@ private fun InterfacesTab(manager: SessionManager) {
         while (isActive) {
             try {
                 val now = System.currentTimeMillis()
-                val list = manager.run { MonitorRepo.fetchInterfaces(it) }
+                val list = manager.fetchInterfaces()
                 val last = prevTime.value
                 if (last > 0) {
                     val dt = (now - last) / 1000.0

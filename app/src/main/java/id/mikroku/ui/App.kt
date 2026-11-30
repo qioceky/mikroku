@@ -246,7 +246,7 @@ fun RouterCard(
                 Column {
                     Text(profile.name, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     Text(
-                        "${profile.host}:${profile.port} • ${if (profile.useSsl) "API-SSL" else "API"} • ${profile.username}",
+                        "${profile.host}:${profile.port} • ${when (profile.connMethod) { id.mikroku.data.ConnMethod.WINBOX -> "WinBox"; id.mikroku.data.ConnMethod.API_SSL -> "API-SSL"; id.mikroku.data.ConnMethod.API -> "API" }} • ${profile.username}",
                         color = Muted, fontSize = 12.sp
                     )
                     if (profile.note.isNotBlank()) {
@@ -280,7 +280,7 @@ fun RouterCard(
                 modifier = Modifier.clickable { onEdit() }
             )
         }
-        if (!profile.useSsl) {
+        if (profile.connMethod == id.mikroku.data.ConnMethod.API) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Mode API polos (8728): password terkirim tanpa enkripsi — hanya untuk LAN tepercaya/VPN.",

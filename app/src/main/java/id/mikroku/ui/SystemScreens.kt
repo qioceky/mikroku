@@ -103,7 +103,7 @@ private fun IdentitySection(manager: SessionManager, tick: Int) {
     }
     LaunchedEffect(manager, tick, localTick) {
         try {
-            data = manager.run { MonitorRepo.fetchDashboard(it) }
+            data = manager.fetchDashboard()
             error = null
         } catch (e: Exception) {
             error = friendlyError(e)

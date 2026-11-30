@@ -2,6 +2,7 @@ package id.mikroku.data
 
 import id.mikroku.api.ApiException
 import id.mikroku.api.MikrotikClient
+import id.mikroku.winbox.WinboxClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -34,8 +35,21 @@ class SessionManager(
     private var learnedFingerprint: String? = profile.certFingerprint
     private var learnedSshFingerprint: String? = profile.sshFingerprint
 
-    /** Klien aktif; menyambung dulu bila belum ada sesi. */
-    suspend fun client(): MikrotikClient = ensure().client
+    /** True bila profil ini memakai backend WinBox (8291). */
+    val isWinbox: Boolean get() = profile.connMethod == ConnMethod.WINBOX
+
+    /** Pastikan sesi tersambung (dipakai layar detail saat dibuka). */
+    suspend fun warmUp() {
+        ensure()
+    }
+
+    /** Klien API aktif; menyambung dulu bila belum ada sesi. */
+    suspend fun client(): MikrotikClient =
+        ensure().client ?: throw ApiException(WINBOX_UNSUPPORTED)
+
+    /** Klien WinBox aktif; menyambung dulu bila belum ada sesi. */
+    suspend fun winboxClient(): WinboxClient =
+        ensure().winbox ?: throw ApiException("Profil ini tidak memakai metode WinBox")
 
     /** Profil koneksi — dipakai transfer file SFTP (kredensial yang sama). */
     fun connectionProfile(): RouterProfile = profile
@@ -59,13 +73,18 @@ class SessionManager(
     }
 
     /**
-     * Jalankan [block] dengan klien aktif. Pada kegagalan koneksi,
+     * Jalankan [block] dengan klien API aktif. Pada kegagalan koneksi,
      * sambung ulang dan ulangi [block] satu kali.
+     *
+     * Pada profil WinBox, jalur API tidak tersedia: lempar pesan jujur
+     * agar layar yang belum terpetakan ke M2 menampilkan keterangan yang
+     * benar, bukan data kosong.
      */
     suspend fun <T> run(block: suspend (MikrotikClient) -> T): T {
+        if (isWinbox) throw ApiException(WINBOX_UNSUPPORTED)
         val first = ensure()
         return try {
-            block(first.client)
+            block(first.client!!)
         } catch (e: IOException) {
             retryOnce(block)
         } catch (e: ApiException) {
@@ -76,12 +95,46 @@ class SessionManager(
     private suspend fun <T> retryOnce(block: suspend (MikrotikClient) -> T): T {
         val second = reconnect()
         return try {
-            block(second.client)
+            block(second.client!!)
         } catch (e2: Exception) {
             if (e2 is IOException || e2 is ApiException) invalidate()
             throw e2
         }
     }
+
+    /** Padanan [run] untuk backend WinBox (semantik retry yang sama). */
+    suspend fun <T> runWinbox(block: suspend (WinboxClient) -> T): T {
+        val first = ensure()
+        return try {
+            block(first.winbox ?: throw ApiException("Profil ini tidak memakai metode WinBox"))
+        } catch (e: IOException) {
+            retryWinboxOnce(block)
+        } catch (e: ApiException) {
+            retryWinboxOnce(block)
+        }
+    }
+
+    private suspend fun <T> retryWinboxOnce(block: suspend (WinboxClient) -> T): T {
+        val second = reconnect()
+        return try {
+            block(second.winbox ?: throw ApiException("Profil ini tidak memakai metode WinBox"))
+        } catch (e2: Exception) {
+            if (e2 is IOException || e2 is ApiException) invalidate()
+            throw e2
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Dataset yang tersedia di kedua backend (API + WinBox)
+    // ------------------------------------------------------------------
+
+    suspend fun fetchDashboard(): DashboardData =
+        if (isWinbox) runWinbox { WinboxRepos.fetchDashboard(it) }
+        else run { MonitorRepo.fetchDashboard(it) }
+
+    suspend fun fetchInterfaces(): List<InterfaceData> =
+        if (isWinbox) runWinbox { WinboxRepos.fetchInterfaces(it) }
+        else run { MonitorRepo.fetchInterfaces(it) }
 
     /**
      * Jalankan [block] SATU kali tanpa pengulangan otomatis.
@@ -90,9 +143,10 @@ class SessionManager(
      * mati tetap dibuang agar panggilan berikutnya menyambung ulang.
      */
     suspend fun <T> runNoRetry(block: suspend (MikrotikClient) -> T): T {
+        if (isWinbox) throw ApiException(WINBOX_UNSUPPORTED)
         val s = ensure()
         return try {
-            block(s.client)
+            block(s.client!!)
         } catch (e: IOException) {
             invalidate()
             throw e
@@ -139,5 +193,10 @@ class SessionManager(
     override fun close() {
         session?.let { try { it.close() } catch (_: Exception) {} }
         session = null
+    }
+
+    companion object {
+        const val WINBOX_UNSUPPORTED =
+            "Layar ini belum tersedia lewat WinBox — gunakan metode API/API-SSL untuk fitur ini."
     }
 }

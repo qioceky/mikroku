@@ -28,8 +28,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.mikroku.api.MikrotikClient
+import id.mikroku.data.ConnMethod
 import id.mikroku.data.MonitorRepo
 import id.mikroku.data.RouterProfile
+import id.mikroku.winbox.WinboxClient
 import kotlinx.coroutines.launch
 
 @Composable
@@ -42,7 +44,7 @@ fun RouterEditScreen(
 ) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var host by remember { mutableStateOf(initial?.host ?: "") }
-    var useSsl by remember { mutableStateOf(initial?.useSsl ?: false) }
+    var method by remember { mutableStateOf(initial?.connMethod ?: ConnMethod.API) }
     var portText by remember {
         mutableStateOf(
             (initial?.port ?: MikrotikClient.DEFAULT_PORT_PLAIN).toString()
@@ -67,7 +69,8 @@ fun RouterEditScreen(
             name = name.trim(),
             host = host.trim(),
             port = port,
-            useSsl = useSsl,
+            useSsl = method == ConnMethod.API_SSL,
+            method = method.name,
             username = username.trim(),
             password = password,
             note = note.trim(),
@@ -76,7 +79,7 @@ fun RouterEditScreen(
             // "Hapus sidik jari" di bawah juga mengosongkannya (untuk router
             // yang diganti/diinstal ulang di alamat yang sama).
             certFingerprint = if (!clearFingerprints && initial != null &&
-                initial.host == host.trim() && initial.useSsl == useSsl
+                initial.host == host.trim() && initial.connMethod == method
             ) initial.certFingerprint else null,
             sshFingerprint = if (!clearFingerprints && initial != null &&
                 initial.host == host.trim()
@@ -98,19 +101,40 @@ fun RouterEditScreen(
 
         Field("Nama router", name) { name = it }
         Field("Alamat IP / host", host) { host = it }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = useSsl, onCheckedChange = {
-                useSsl = it
-                portText = if (it) MikrotikClient.DEFAULT_PORT_SSL.toString()
-                else MikrotikClient.DEFAULT_PORT_PLAIN.toString()
-            })
-            Text("Gunakan API-SSL (port 8729, terenkripsi)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-        if (!useSsl) {
+        Text("Metode koneksi", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+        Spacer(Modifier.height(6.dp))
+        KindChips(
+            options = listOf(
+                "API" to "API 8728",
+                "API_SSL" to "API-SSL 8729",
+                "WINBOX" to "WinBox 8291"
+            ),
+            selected = method.name,
+            onSelect = { key ->
+                method = ConnMethod.valueOf(key)
+                portText = when (method) {
+                    ConnMethod.WINBOX -> WinboxClient.DEFAULT_PORT.toString()
+                    ConnMethod.API_SSL -> MikrotikClient.DEFAULT_PORT_SSL.toString()
+                    ConnMethod.API -> MikrotikClient.DEFAULT_PORT_PLAIN.toString()
+                }
+            }
+        )
+        Spacer(Modifier.height(10.dp))
+        if (method == ConnMethod.API) {
             NeoCard(fill = MikroBlue) {
                 Text(
                     "Mode API polos (8728): sejak RouterOS 6.43 password login terkirim tanpa enkripsi. " +
                         "Aman untuk LAN rumah/kantor tepercaya atau lewat VPN — JANGAN buka port 8728 ke internet.",
+                    fontSize = 12.sp
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (method == ConnMethod.WINBOX) {
+            NeoCard(fill = MikroBlue) {
+                Text(
+                    "Mode WinBox (8291): login terenkripsi EC-SRP5, tanpa perlu mengaktifkan service API " +
+                        "di router. Layar yang tersedia saat ini: dashboard, interface, alamat IP.",
                     fontSize = 12.sp
                 )
             }

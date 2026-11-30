@@ -48,8 +48,10 @@ import id.mikroku.BuildConfig
 import id.mikroku.api.DiscoveredRouter
 import id.mikroku.api.MikrotikClient
 import id.mikroku.api.MndpDiscovery
+import id.mikroku.data.ConnMethod
 import id.mikroku.data.RouterProfile
 import id.mikroku.data.RouterQr
+import id.mikroku.winbox.WinboxClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,7 +84,7 @@ fun HomeScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var keepPassword by remember { mutableStateOf(true) }
-    var useSsl by remember { mutableStateOf(false) }
+    var method by remember { mutableStateOf(ConnMethod.API) }
     var formError by remember { mutableStateOf<String?>(null) }
     var savedNote by remember { mutableStateOf<String?>(null) }
 
@@ -98,16 +100,21 @@ fun HomeScreen(
             formError = "Isi QR tidak dikenali sebagai QR router (format MikroKu atau winbox://)."
             return
         }
-        val ssl = parsed.useSsl ?: useSsl
-        val defaultPort = if (ssl) MikrotikClient.DEFAULT_PORT_SSL
-        else MikrotikClient.DEFAULT_PORT_PLAIN
+        val qrMethod = parsed.method?.let { runCatching { ConnMethod.valueOf(it) }.getOrNull() }
+            ?: parsed.useSsl?.let { if (it) ConnMethod.API_SSL else ConnMethod.API }
+            ?: method
+        val defaultPort = when (qrMethod) {
+            ConnMethod.WINBOX -> WinboxClient.DEFAULT_PORT
+            ConnMethod.API_SSL -> MikrotikClient.DEFAULT_PORT_SSL
+            ConnMethod.API -> MikrotikClient.DEFAULT_PORT_PLAIN
+        }
         address = if (parsed.port != null && parsed.port != defaultPort) {
             "${parsed.host}:${parsed.port}"
         } else {
             parsed.host
         }
         if (parsed.username.isNotBlank()) username = parsed.username
-        if (parsed.useSsl != null) useSsl = parsed.useSsl
+        method = qrMethod
         formError = null
         savedNote = "Form terisi dari QR${if (parsed.name.isNotBlank()) " \"${parsed.name}\"" else ""} — " +
             "isi password lalu Sambungkan/Simpan. Password tidak pernah ada di QR."
@@ -138,7 +145,7 @@ fun HomeScreen(
             else "${prefill.host}:${prefill.port}"
             username = prefill.username
             if (prefill.password.isNotBlank()) password = prefill.password
-            useSsl = prefill.useSsl
+            method = prefill.connMethod
             tab = 0
             formError = null
         }
@@ -155,7 +162,11 @@ fun HomeScreen(
             return null
         }
         var host = raw
-        var port = if (useSsl) MikrotikClient.DEFAULT_PORT_SSL else MikrotikClient.DEFAULT_PORT_PLAIN
+        var port = when (method) {
+            ConnMethod.WINBOX -> WinboxClient.DEFAULT_PORT
+            ConnMethod.API_SSL -> MikrotikClient.DEFAULT_PORT_SSL
+            ConnMethod.API -> MikrotikClient.DEFAULT_PORT_PLAIN
+        }
         val colon = raw.lastIndexOf(':')
         if (colon > 0) {
             val maybePort = raw.substring(colon + 1).toIntOrNull()
@@ -173,7 +184,8 @@ fun HomeScreen(
             name = existing?.name ?: host,
             host = host,
             port = port,
-            useSsl = useSsl,
+            useSsl = method == ConnMethod.API_SSL,
+            method = method.name,
             username = username.trim(),
             password = password,
             note = existing?.note ?: "",
@@ -231,7 +243,7 @@ fun HomeScreen(
                 password = password, onPassword = { password = it },
                 passwordVisible = passwordVisible, onToggleVisible = { passwordVisible = !passwordVisible },
                 keepPassword = keepPassword, onKeep = { keepPassword = it },
-                useSsl = useSsl, onUseSsl = { useSsl = it },
+                method = method, onMethod = { method = it },
                 error = formError, savedNote = savedNote,
                 onSave = {
                     val session = buildSession() ?: return@LoginForm
@@ -329,7 +341,7 @@ private fun LoginForm(
     password: String, onPassword: (String) -> Unit,
     passwordVisible: Boolean, onToggleVisible: () -> Unit,
     keepPassword: Boolean, onKeep: (Boolean) -> Unit,
-    useSsl: Boolean, onUseSsl: (Boolean) -> Unit,
+    method: ConnMethod, onMethod: (ConnMethod) -> Unit,
     error: String?, savedNote: String?,
     onSave: () -> Unit, onConnect: () -> Unit, onQr: () -> Unit
 ) {
@@ -363,15 +375,27 @@ private fun LoginForm(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeTab("API 8728", !useSsl, Modifier.weight(1f)) { onUseSsl(false) }
-            HomeTab("API-SSL 8729", useSsl, Modifier.weight(1f)) { onUseSsl(true) }
+            HomeTab("API 8728", method == ConnMethod.API, Modifier.weight(1f)) { onMethod(ConnMethod.API) }
+            HomeTab("API-SSL 8729", method == ConnMethod.API_SSL, Modifier.weight(1f)) { onMethod(ConnMethod.API_SSL) }
+            HomeTab("WinBox 8291", method == ConnMethod.WINBOX, Modifier.weight(1f)) { onMethod(ConnMethod.WINBOX) }
         }
-        if (!useSsl) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Mode API polos: password terkirim tanpa enkripsi — hanya LAN tepercaya/VPN.",
-                color = MikroRed, fontSize = 11.sp
-            )
+        when (method) {
+            ConnMethod.API -> {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Mode API polos: password terkirim tanpa enkripsi — hanya LAN tepercaya/VPN.",
+                    color = MikroRed, fontSize = 11.sp
+                )
+            }
+            ConnMethod.WINBOX -> {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Mode WinBox: login terenkripsi (EC-SRP5) tanpa perlu mengaktifkan API di router. " +
+                        "Layar yang tersedia: dashboard, interface, alamat IP — fitur lain menyusul.",
+                    color = Muted, fontSize = 11.sp
+                )
+            }
+            ConnMethod.API_SSL -> {}
         }
 
         error?.let {
@@ -391,7 +415,7 @@ private fun LoginForm(
         NeoButton("Isi dari QR", fill = CardFill) { onQr() }
         Spacer(Modifier.height(14.dp))
         Text(
-            "Router harus sudah mengaktifkan service API (Winbox → IP → Services) dan user ber-policy api. Lihat Panduan untuk langkah lengkapnya.",
+            "Untuk mode API/API-SSL, router harus mengaktifkan service API (Winbox → IP → Services) dan user ber-policy api. Mode WinBox tidak perlu itu. Lihat Panduan untuk langkah lengkapnya.",
             color = Muted, fontSize = 12.sp
         )
     }

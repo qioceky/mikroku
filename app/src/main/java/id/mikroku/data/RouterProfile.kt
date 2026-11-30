@@ -1,8 +1,12 @@
 package id.mikroku.data
 
 import id.mikroku.api.MikrotikClient
+import id.mikroku.winbox.WinboxClient
 import org.json.JSONObject
 import java.util.UUID
+
+/** Metode koneksi ke router: API biner polos, API-SSL, atau WinBox (8291). */
+enum class ConnMethod { API, API_SSL, WINBOX }
 
 /** Satu router yang disimpan pengguna. Password hanya ada di penyimpanan terenkripsi. */
 data class RouterProfile(
@@ -13,6 +17,8 @@ data class RouterProfile(
     val useSsl: Boolean,
     val username: String,
     val password: String,
+    /** Metode koneksi ("API"/"API_SSL"/"WINBOX"); kosong = turunkan dari useSsl (profil lama). */
+    val method: String = "",
     val note: String = "",
     /**
      * Grup profil sebagai path bertingkat, mis. "Sekolah" atau
@@ -24,8 +30,21 @@ data class RouterProfile(
     /** Sidik jari kunci host SSH untuk SFTP (TOFU); null bila belum pernah transfer. */
     val sshFingerprint: String? = null
 ) {
+    /** Metode koneksi efektif; profil lama tanpa field method diturunkan dari useSsl. */
+    val connMethod: ConnMethod
+        get() = when (method) {
+            "WINBOX" -> ConnMethod.WINBOX
+            "API_SSL" -> ConnMethod.API_SSL
+            "API" -> ConnMethod.API
+            else -> if (useSsl) ConnMethod.API_SSL else ConnMethod.API
+        }
+
     val defaultPort: Int
-        get() = if (useSsl) MikrotikClient.DEFAULT_PORT_SSL else MikrotikClient.DEFAULT_PORT_PLAIN
+        get() = when (connMethod) {
+            ConnMethod.WINBOX -> WinboxClient.DEFAULT_PORT
+            ConnMethod.API_SSL -> MikrotikClient.DEFAULT_PORT_SSL
+            ConnMethod.API -> MikrotikClient.DEFAULT_PORT_PLAIN
+        }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -33,6 +52,7 @@ data class RouterProfile(
         put("host", host)
         put("port", port)
         put("useSsl", useSsl)
+        put("method", connMethod.name)
         put("username", username)
         put("password", password)
         put("note", note)
@@ -48,6 +68,7 @@ data class RouterProfile(
             host = o.optString("host", ""),
             port = o.optInt("port", MikrotikClient.DEFAULT_PORT_PLAIN),
             useSsl = o.optBoolean("useSsl", false),
+            method = o.optString("method", ""),
             username = o.optString("username", "admin"),
             password = o.optString("password", ""),
             note = o.optString("note", ""),

@@ -1,6 +1,7 @@
 package id.mikroku.data
 
 import id.mikroku.api.MikrotikClient
+import id.mikroku.winbox.WinboxClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -33,17 +34,34 @@ data class InterfaceData(
     val comment: String
 )
 
-/** Hasil koneksi: klien yang sudah login + sidik jari sertifikat (mode SSL). */
+/**
+ * Hasil koneksi: tepat satu backend terisi — [client] untuk API/API-SSL,
+ * [winbox] untuk WinBox — plus sidik jari sertifikat (mode API-SSL).
+ */
 class RouterSession(
-    val client: MikrotikClient,
+    val client: MikrotikClient?,
+    val winbox: WinboxClient?,
     val certFingerprint: String?
 ) : AutoCloseable {
-    override fun close() = client.close()
+    override fun close() {
+        client?.close()
+        winbox?.close()
+    }
 }
 
 object MonitorRepo {
 
     suspend fun openSession(profile: RouterProfile): RouterSession = withContext(Dispatchers.IO) {
+        if (profile.connMethod == ConnMethod.WINBOX) {
+            val wc = WinboxClient.connect(profile.host, profile.port)
+            try {
+                wc.login(profile.username, profile.password)
+            } catch (e: Exception) {
+                wc.close()
+                throw e
+            }
+            return@withContext RouterSession(null, wc, null)
+        }
         val client = MikrotikClient.connect(
             host = profile.host,
             port = profile.port,
@@ -56,7 +74,7 @@ object MonitorRepo {
             client.close()
             throw e
         }
-        RouterSession(client, client.serverCertFingerprint)
+        RouterSession(client, null, client.serverCertFingerprint)
     }
 
     suspend fun fetchDashboard(client: MikrotikClient): DashboardData = withContext(Dispatchers.IO) { synchronized(client) {
