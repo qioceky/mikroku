@@ -545,6 +545,9 @@ fun friendlyError(e: Exception): String {
     }
     if (e is ApiTrapException) return e.trapMessage
     val msg = raw
+    // Pesan "belum tersedia lewat WinBox" mengandung kata API-SSL — jangan
+    // sampai tertelan cabang TLS di bawah (bug lapangan v1.6.1).
+    if (msg.contains("lewat WinBox", ignoreCase = true)) return msg
     if (msg.contains("Sidik jari", ignoreCase = true)) return msg
     if (msg.contains("SSL", ignoreCase = true) || msg.contains("handshake", ignoreCase = true)) {
         return "Jabat tangan TLS (API-SSL) ditolak router. Sambung lewat API 8728, lalu " +
