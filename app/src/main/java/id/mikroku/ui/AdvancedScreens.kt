@@ -80,7 +80,8 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
                 manager = manager, resetKey = "wl-if", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchWireless(it) },
                 emptyText = "Tidak ada interface wireless (paket wireless tidak aktif?).",
-                itemKey = { it.id }
+                itemKey = { it.id },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchWireless(it) }
             ) { e, changed ->
                 NeoCard {
                     Row {
@@ -114,7 +115,8 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
                 manager = manager, resetKey = "wl-reg", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchWirelessClients(it) },
                 emptyText = "Belum ada perangkat yang terhubung.",
-                itemKey = { it.id }
+                itemKey = { it.id },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchWirelessClients(it) }
             ) { e, _ ->
                 NeoCard {
                     Text(e.macAddress, fontWeight = FontWeight.Black, fontSize = 14.sp)
@@ -145,7 +147,8 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
                 manager = manager, resetKey = "wl-sec", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchSecurityProfiles(it) },
                 emptyText = "Tidak ada profil keamanan.",
-                itemKey = { it.id }
+                itemKey = { it.id },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchSecurityProfiles(it) }
             ) { e, changed ->
                 SecurityProfileCard(
                     e = e,

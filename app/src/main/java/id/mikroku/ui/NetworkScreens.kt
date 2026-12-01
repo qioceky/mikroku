@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.mikroku.api.ApiException
 import id.mikroku.api.MikrotikClient
 import id.mikroku.data.CrudRepo
 import id.mikroku.data.DhcpLeaseEntry
@@ -237,6 +238,7 @@ private fun <T> PollingSection(
     fetch: suspend (MikrotikClient) -> List<T>,
     emptyText: String,
     itemKey: (T) -> String,
+    fetchWinbox: (suspend (id.mikroku.winbox.WinboxClient) -> List<T>)? = null,
     itemContent: @Composable (T) -> Unit
 ) {
     var rows by remember { mutableStateOf<List<T>?>(null) }
@@ -246,7 +248,11 @@ private fun <T> PollingSection(
     LaunchedEffect(manager, tick) {
         while (isActive) {
             try {
-                rows = manager.run { fetch(it) }
+                rows = if (manager.isWinbox && fetchWinbox != null) {
+                    manager.runWinbox { fetchWinbox(it) }
+                } else {
+                    manager.run { fetch(it) }
+                }
                 error = null
             } catch (e: Exception) {
                 error = friendlyError(e)
@@ -364,7 +370,8 @@ private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
         onBack = onBack,
         fetch = { NetworkRepo.fetchDhcpServers(it) },
         emptyText = "Tidak ada server DHCP.",
-        itemKey = { it.id }
+        itemKey = { it.id },
+        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpServers(it) }
     ) { e ->
         NeoCard {
             Row {
@@ -394,7 +401,8 @@ private fun DhcpLeaseScreen(manager: SessionManager, onBack: () -> Unit) {
             manager = manager, resetKey = "lease", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchDhcpLeases(it) },
             emptyText = "Belum ada lease aktif.",
-            itemKey = { it.id }
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpLeases(it) }
         ) { e, onChanged ->
             NeoCard {
                 Row {
@@ -581,7 +589,11 @@ private fun ConnectionsScreen(manager: SessionManager, onBack: () -> Unit) {
     LaunchedEffect(manager, tick) {
         while (isActive) {
             try {
-                rows = manager.run { NetworkRepo.fetchConnections(it) }
+                rows = if (manager.isWinbox) {
+                    manager.runWinbox { id.mikroku.data.WinboxRepos.fetchConnections(it) }
+                } else {
+                    manager.run { NetworkRepo.fetchConnections(it) }
+                }
                 error = null
             } catch (e: Exception) {
                 error = friendlyError(e)
@@ -664,7 +676,8 @@ private fun ArpScreen(manager: SessionManager, onBack: () -> Unit) {
         onBack = onBack,
         fetch = { NetworkRepo.fetchArp(it) },
         emptyText = "Tabel ARP kosong.",
-        itemKey = { it.id }
+        itemKey = { it.id },
+        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchArp(it) }
     ) { e ->
         NeoCard {
             Row {
@@ -860,7 +873,17 @@ private fun FirewallScreen(manager: SessionManager, onBack: () -> Unit) {
     LaunchedEffect(manager, kind, tick) {
         while (isActive) {
             try {
-                rules = manager.run { NetworkRepo.fetchFirewall(it, kind) }
+                rules = if (manager.isWinbox) {
+                    if (kind != "nat") {
+                        throw ApiException(
+                            "Firewall $kind belum tersedia lewat WinBox — " +
+                                "baru NAT yang terpetakan. Pakai metode API/API-SSL untuk $kind."
+                        )
+                    }
+                    manager.runWinbox { id.mikroku.data.WinboxRepos.fetchFirewallNat(it) }
+                } else {
+                    manager.run { NetworkRepo.fetchFirewall(it, kind) }
+                }
                 error = null
             } catch (e: Exception) {
                 error = friendlyError(e)

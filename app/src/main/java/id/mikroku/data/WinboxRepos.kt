@@ -17,6 +17,20 @@ import java.nio.ByteOrder
  *   0x0100fc=rx-byte, 0x0100fd=tx-byte)
  * - [20,1] IP address (be32; interface = row-id)
  * - [23,1] DHCP lease (hanya hitungan untuk dashboard)
+ *
+ * v1.6.1 (fetch semua dataset 2026-12-01 + dump mentah raw2):
+ * - [20,8] ARP (0x01=alamat be32, 0x02=MAC, 0x03=interface row-id)
+ * - [20,5] NAT (0x27=chain, 0x28=action; 21=masquerade terbukti dari
+ *   rule "NAT Internet" — kode lain belum terpetakan, dikosongkan)
+ * - [20,32] connection tracking (0x01=proto, 0x07/0x09=src, 0x08/0x0a=dst,
+ *   0x20=orig-bytes, 0x24=repl-bytes; 0x17 timeout-vs-state belum pasti
+ *   sehingga state/timeout dikosongkan)
+ * - [23,0] DHCP server (0x09=nama, 0x07=interface row-id, 0x05=lease-time dtk)
+ * - [23,1] DHCP lease (0x65=alamat be32, 0x64/0x70=MAC, 0x73=host-name)
+ * - [20,0] wireless dari baris wlan (0x0007d3=SSID, 0x000c8c=frekuensi,
+ *   0x000c8b=channel "5745/20/ac")
+ * - [88,1] registration-table (0x01=MAC, 0x02=interface row-id)
+ * - [88,14] security-profiles (0x02=nama, 0x15=kunci WPA2 polos)
  */
 object WinboxRepos {
 
@@ -31,6 +45,15 @@ object WinboxRepos {
         val b = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(netmask.toInt()).array()
         return b.sumOf { Integer.bitCount(it.toInt() and 0xFF) }
     }
+
+    private fun macStr(v: ByteArray?): String {
+        if (v == null || v.size != 6) return ""
+        return v.joinToString(":") { "%02x".format(it.toInt() and 0xFF) }
+    }
+
+    /** Peta row-id interface -> nama, untuk dataset yang merujuk interface. */
+    private fun ifaceNameMap(client: WinboxClient): Map<Long?, String> =
+        client.getAll(20, 0).associate { it.long(M2Codec.STD_ID) to (it.str(0x010006) ?: "") }
 
     private fun formatUptime(totalSec: Long): String {
         if (totalSec < 0) return "-"
@@ -115,6 +138,152 @@ object WinboxRepos {
                 disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
                 dynamic = r.bool(M2Codec.STD_DYNAMIC) ?: false,
                 invalid = r.bool(M2Codec.STD_INVALID) ?: false,
+                comment = r.str(M2Codec.STD_COMMENT) ?: ""
+            )
+        }
+    } }
+
+    suspend fun fetchArp(client: WinboxClient): List<ArpEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        val names = ifaceNameMap(client)
+        client.getAll(20, 8).map { r ->
+            ArpEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                address = be32Ip(r.long(0x000001)),
+                macAddress = macStr(r.bytes(0x000002)),
+                iface = names[r.long(0x000003)] ?: "",
+                complete = true,
+                dynamic = r.bool(M2Codec.STD_DYNAMIC) ?: false,
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false
+            )
+        }
+    } }
+
+    suspend fun fetchDhcpServers(client: WinboxClient): List<DhcpServerEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        val names = ifaceNameMap(client)
+        client.getAll(23, 0).map { r ->
+            DhcpServerEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = r.str(0x000009) ?: "-",
+                iface = names[r.long(0x000007)] ?: "",
+                addressPool = "",
+                leaseTime = r.long(0x000005)?.let { formatUptime(it) } ?: "",
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
+                invalid = r.bool(M2Codec.STD_INVALID) ?: false,
+                dynamic = r.bool(M2Codec.STD_DYNAMIC) ?: false
+            )
+        }
+    } }
+
+    suspend fun fetchDhcpLeases(client: WinboxClient): List<DhcpLeaseEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(23, 1).map { r ->
+            DhcpLeaseEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                address = be32Ip(r.long(0x000065)),
+                macAddress = macStr(r.bytes(0x000064) ?: r.bytes(0x000070)),
+                hostName = r.str(0x000073) ?: "",
+                server = "",
+                status = "",
+                expiresAfter = "",
+                dynamic = r.bool(M2Codec.STD_DYNAMIC) ?: false,
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
+                comment = r.str(M2Codec.STD_COMMENT) ?: ""
+            )
+        }
+    } }
+
+    suspend fun fetchConnections(client: WinboxClient): List<ConnectionEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(20, 32).take(500).map { r ->
+            ConnectionEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                protocol = when (r.long(0x000001)) {
+                    1L -> "icmp"
+                    6L -> "tcp"
+                    17L -> "udp"
+                    else -> r.long(0x000001)?.toString() ?: ""
+                },
+                srcAddress = "${be32Ip(r.long(0x000007))}:${r.long(0x000009) ?: 0}",
+                dstAddress = "${be32Ip(r.long(0x000008))}:${r.long(0x00000A) ?: 0}",
+                state = "",
+                timeout = "",
+                origBytes = r.long(0x000020) ?: 0L,
+                replBytes = r.long(0x000024) ?: 0L
+            )
+        }
+    } }
+
+    /** NAT saja — handler filter/mangle belum terpetakan di M2. */
+    suspend fun fetchFirewallNat(client: WinboxClient): List<FirewallRule> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(20, 5).map { r ->
+            FirewallRule(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                chain = r.str(0x000027) ?: "",
+                action = when (r.long(0x000028)) {
+                    21L -> "masquerade"
+                    else -> ""
+                },
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
+                dynamic = r.bool(M2Codec.STD_DYNAMIC) ?: false,
+                invalid = r.bool(M2Codec.STD_INVALID) ?: false,
+                comment = r.str(M2Codec.STD_COMMENT) ?: "",
+                bytes = 0L,
+                packets = 0L,
+                detailLines = emptyList()
+            )
+        }
+    } }
+
+    suspend fun fetchWireless(client: WinboxClient): List<WirelessEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(20, 0).filter { r ->
+            r.long(0x010001) == 35L || r.str(0x01001E) == "wlan"
+        }.map { r ->
+            val freq = r.long(0x000C8C)
+            val channel = r.str(0x000C8B)?.split("/")
+            WirelessEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = r.str(0x010006) ?: "-",
+                ssid = r.str(0x0007D3) ?: "",
+                mode = "",
+                band = when {
+                    freq == null -> ""
+                    freq >= 4900 -> "5GHz"
+                    freq >= 2300 -> "2.4GHz"
+                    else -> ""
+                },
+                frequency = freq?.toString() ?: "",
+                channelWidth = channel?.getOrNull(1) ?: "",
+                running = r.bool(0x01000E) ?: false,
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
+                comment = r.str(M2Codec.STD_COMMENT) ?: ""
+            )
+        }
+    } }
+
+    suspend fun fetchWirelessClients(client: WinboxClient): List<WirelessClientEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        val names = ifaceNameMap(client)
+        client.getAll(88, 1).map { r ->
+            WirelessClientEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                macAddress = macStr(r.bytes(0x000001)).ifBlank { "-" },
+                interfaceName = names[r.long(0x000002)] ?: "",
+                signalStrength = "",
+                txRate = "",
+                rxRate = "",
+                uptime = "",
+                lastIp = ""
+            )
+        }
+    } }
+
+    suspend fun fetchSecurityProfiles(client: WinboxClient): List<SecurityProfileEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(88, 14).map { r ->
+            val name = r.str(0x000002) ?: "-"
+            SecurityProfileEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = name,
+                mode = "",
+                authTypes = "",
+                wpa2Key = r.str(0x000015) ?: "",
+                isDefault = name == "default",
                 comment = r.str(M2Codec.STD_COMMENT) ?: ""
             )
         }
