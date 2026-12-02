@@ -31,6 +31,8 @@ class WinboxClient private constructor(
         const val DEFAULT_PORT = 8291
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 15_000
+        private const val MAX_BUF_BYTES = 4 * 1024 * 1024
+        private const val MAX_PENDING = 256
 
         fun connect(host: String, port: Int): WinboxClient {
             val s = Socket()
@@ -65,7 +67,12 @@ class WinboxClient private constructor(
             return out.toByteArray()
         }
 
-        /** Ambil satu frame utuh dari buf -> (assembled, consumed) atau null. */
+        /**
+         * Ambil satu frame utuh dari buf -> (assembled, consumed) atau null.
+         * Frame SELALU berakhir dengan chunk < 0xFF (boleh 0 byte), jadi
+         * chunk terakhir 0xFF yang pas di ujung buffer berarti frame belum
+         * utuh — tunggu data berikutnya, jangan anggap selesai.
+         */
         internal fun tryExtractFrame(buf: ByteArray): Pair<ByteArray, Int>? {
             if (buf.size < 2) return null
             var pos = 0
@@ -77,9 +84,9 @@ class WinboxClient private constructor(
                 if (pos + chunkLen > buf.size) return null
                 assembled += buf.copyOfRange(pos, pos + chunkLen)
                 pos += chunkLen
-                if (chunkLen < 0xFF) break
+                if (chunkLen < 0xFF) return assembled to pos
             }
-            return assembled to pos
+            return null // buffer habis tepat setelah chunk 0xFF: frame belum utuh
         }
 
         /** Dekripsi frame terakit -> pesan M2, atau null bila tidak valid. */
@@ -153,12 +160,20 @@ class WinboxClient private constructor(
             val n = input.read(chunk)
             if (n > 0) {
                 buf += chunk.copyOf(n)
+                if (buf.size > MAX_BUF_BYTES) {
+                    // Router mengirim data yang tidak pernah menjadi frame utuh:
+                    // putus sesi agar penyembuh sesi menyambung ulang dari awal.
+                    throw ApiException("Data WinBox tidak wajar (buffer melampaui batas) — sesi diputus")
+                }
                 while (true) {
                     val got = tryExtractFrame(buf) ?: break
                     val (assembled, consumed) = got
                     buf = buf.copyOfRange(consumed, buf.size)
                     val msg = decryptAssembled(k, assembled)
-                    if (msg != null) pending.addLast(msg)
+                    if (msg != null) {
+                        pending.addLast(msg)
+                        while (pending.size > MAX_PENDING) pending.removeFirst()
+                    }
                 }
             } else if (n < 0) {
                 throw ApiException("Koneksi WinBox ditutup router")

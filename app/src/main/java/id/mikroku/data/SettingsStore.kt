@@ -102,4 +102,35 @@ object SettingsStore {
             .putBoolean("applock_enabled", false)
             .apply()
     }
+
+    // Jeda percobaan PIN: setelah 5x salah, kunci sementara yang makin
+    // lama (30 dtk, berlipat, maks 5 menit). Disimpan agar force-stop
+    // aplikasi tidak mengembalikan jatah percobaan.
+
+    fun pinLockUntilMs(context: Context): Long =
+        prefs(context).getLong("applock_lock_until", 0L)
+
+    /** Catat satu PIN salah; kembalikan epoch-ms sampai kapan terkunci (0 = belum). */
+    fun recordPinFailure(context: Context): Long {
+        val p = prefs(context)
+        val count = p.getInt("applock_fail_count", 0) + 1
+        val lockUntil = if (count >= 5) {
+            val waitSec = minOf(30L shl (count - 5), 300L)
+            System.currentTimeMillis() + waitSec * 1000
+        } else {
+            0L
+        }
+        p.edit()
+            .putInt("applock_fail_count", count)
+            .putLong("applock_lock_until", lockUntil)
+            .apply()
+        return lockUntil
+    }
+
+    fun resetPinFailures(context: Context) {
+        prefs(context).edit()
+            .putInt("applock_fail_count", 0)
+            .putLong("applock_lock_until", 0L)
+            .apply()
+    }
 }

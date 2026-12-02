@@ -149,6 +149,31 @@ class EcSrp5Test {
     }
 
     @Test
+    fun frameChunk255DiUjungBufferBelumUtuh() {
+        // Frame >255 byte: chunk pertama 0xFF, chunk kedua 0xFF, lalu sisa.
+        val payload = ByteArray(600) { (it % 251).toByte() }
+        val wire = mutableListOf<Byte>()
+        var rest = payload
+        var tag = 0x06
+        while (rest.isNotEmpty()) {
+            val n = minOf(0xFF, rest.size)
+            wire.add(n.toByte()); wire.add(tag.toByte())
+            rest.copyOf(n).forEach { wire.add(it) }
+            rest = rest.copyOfRange(n, rest.size)
+            tag = 0xFF
+        }
+        val full = wire.toByteArray()
+        // Buffer terpotong tepat setelah chunk 0xFF pertama (2 + 255 byte):
+        // belum utuh, harus null (regresi audit 2026-12-02).
+        assertEquals(null, WinboxClient.tryExtractFrame(full.copyOf(2 + 255)))
+        // Buffer utuh: frame terekstrak penuh.
+        val got = WinboxClient.tryExtractFrame(full)
+        assertTrue(got != null)
+        assertArrayEquals(payload, got!!.first)
+        assertEquals(full.size, got.second)
+    }
+
+    @Test
     fun codecTipeGandaSatuKunci() {
         // Kunci 0x01001e muncul sebagai u8 lalu string (terlihat di lapangan).
         val body = byteArrayOf(0x1E, 0x00, 0x01, 0x09, 0x01) +

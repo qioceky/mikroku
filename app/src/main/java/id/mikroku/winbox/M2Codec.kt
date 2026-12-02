@@ -98,11 +98,13 @@ object M2Codec {
                     }
                     0x21, 0x31, 0x29 -> {
                         val ln = data[pos].toInt() and 0xFF; pos += 1
+                        if (pos + ln > data.size) return entries // terpotong: jangan nol-padding
                         val raw = data.copyOfRange(pos, pos + ln); pos += ln
                         if (typ == 0x21) String(raw, Charsets.UTF_8) else raw
                     }
                     0x20, 0x30, 0x28 -> {
                         val ln = buf.getShort(pos).toInt() and 0xFFFF; pos += 2
+                        if (pos + ln > data.size) return entries
                         val raw = data.copyOfRange(pos, pos + ln); pos += ln
                         if (typ == 0x20) String(raw, Charsets.UTF_8) else raw
                     }
@@ -117,6 +119,7 @@ object M2Codec {
                         val list = ArrayList<Any>(cnt)
                         repeat(cnt) {
                             val ln = buf.getShort(pos).toInt() and 0xFFFF; pos += 2
+                            if (pos + ln > data.size) return entries
                             val raw = data.copyOfRange(pos, pos + ln); pos += ln
                             list.add(if (typ == 0xA0) String(raw, Charsets.UTF_8) else raw)
                         }

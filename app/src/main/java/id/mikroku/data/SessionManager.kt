@@ -110,6 +110,9 @@ class SessionManager(
         } catch (e: IOException) {
             retryWinboxOnce(block)
         } catch (e: ApiException) {
+            // Penolakan sah dari router (errno) bukan kegagalan koneksi:
+            // sesi masih sehat, jangan sambung ulang + login SRP lagi.
+            if (e.message?.contains("Router menolak query WinBox") == true) throw e
             retryWinboxOnce(block)
         }
     }

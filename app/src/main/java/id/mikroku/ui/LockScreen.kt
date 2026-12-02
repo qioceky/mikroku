@@ -66,6 +66,17 @@ fun LockScreen(onUnlocked: () -> Unit) {
     val context = LocalContext.current
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    // Jeda percobaan PIN (SettingsStore): terkunci sementara setelah 5x salah.
+    var lockUntil by remember { mutableStateOf(SettingsStore.pinLockUntilMs(context)) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    val locked = nowMs < lockUntil
+    LaunchedEffect(lockUntil) {
+        while (System.currentTimeMillis() < lockUntil) {
+            nowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500)
+        }
+        nowMs = System.currentTimeMillis()
+    }
     // Goyangan ikon gembok saat PIN salah.
     val shake = remember { Animatable(0f) }
     var shakeKey by remember { mutableStateOf(0) }
@@ -147,15 +158,24 @@ fun LockScreen(onUnlocked: () -> Unit) {
                 cursorColor = Ink
             )
         )
-        error?.let {
+        if (locked) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Terlalu banyak percobaan — tunggu ${(lockUntil - nowMs + 999) / 1000} dtk.",
+                color = MikroRed, fontWeight = FontWeight.Bold, fontSize = 13.sp
+            )
+        } else error?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MikroRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
         Spacer(Modifier.height(16.dp))
-        NeoButton("Buka dengan PIN") {
+        NeoButton("Buka dengan PIN", enabled = !locked) {
             if (SettingsStore.verifyAppLockPin(context, pin)) {
+                SettingsStore.resetPinFailures(context)
                 onUnlocked()
             } else {
+                lockUntil = SettingsStore.recordPinFailure(context)
+                nowMs = System.currentTimeMillis()
                 error = "PIN salah — coba lagi."
                 pin = ""
                 shakeKey++

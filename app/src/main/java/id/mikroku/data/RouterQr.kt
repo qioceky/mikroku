@@ -116,8 +116,18 @@ object RouterQr {
 
     /** Baca QR dari gambar yang dipilih user (galeri). Null bila tidak terbaca. */
     fun decodeFromImage(context: Context, uri: Uri): String? {
+        // Ukur dulu, lalu turunkan resolusi: foto galeri raksasa tidak
+        // boleh dimuat ukuran penuh (risiko OOM di HP kelas bawah).
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         val bitmap = context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it)
+            BitmapFactory.decodeStream(it, null, opts)
         } ?: return null
         val width = bitmap.width
         val height = bitmap.height

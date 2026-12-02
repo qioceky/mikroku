@@ -130,6 +130,9 @@ object SusRepo {
                     val id = r[".id"] ?: ""
                     val disabled = r["disabled"] == "true"
                     if (disabled || name.isBlank()) continue
+                    // Akun yang sedang dipakai tidak pernah ditawari untuk
+                    // dinonaktifkan — mencegah user mengunci dirinya sendiri.
+                    if (name.equals(currentUsername, ignoreCase = true)) continue
                     if (name.lowercase() in suspiciousUserNames) {
                         findings += SusFinding(
                             key = "user-susp-$id",
