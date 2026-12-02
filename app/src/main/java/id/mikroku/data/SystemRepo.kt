@@ -51,6 +51,21 @@ data class LogEntry(
     val message: String
 )
 
+data class LoggingActionEntry(
+    val id: String,
+    val name: String,
+    val target: String,
+    val detail: String
+)
+
+data class LoggingRuleEntry(
+    val id: String,
+    val topics: String,
+    val action: String,
+    val prefix: String,
+    val disabled: Boolean
+)
+
 data class FileEntry(
     val id: String,
     val name: String,
@@ -221,6 +236,37 @@ object SystemRepo {
                     time = r["time"] ?: "",
                     topics = r["topics"] ?: "",
                     message = r["message"] ?: ""
+                )
+            }
+        } }
+
+    suspend fun fetchLoggingActions(client: MikrotikClient): List<LoggingActionEntry> =
+        withContext(Dispatchers.IO) { synchronized(client) {
+            client.run("/system/logging/action/print").map { r ->
+                val detail = listOf(
+                    "memory-lines", "memory-stop-on-full", "disk-lines", "disk-file-name",
+                    "disk-file-count", "disk-stop-on-full", "remote-address", "remote-port",
+                    "syslog-severity", "syslog-facility", "email-to"
+                ).mapNotNull { k -> r[k]?.takeIf { it.isNotBlank() }?.let { "$k=$it" } }
+                    .joinToString(" • ")
+                LoggingActionEntry(
+                    id = r[".id"] ?: (r["name"] ?: ""),
+                    name = r["name"] ?: "-",
+                    target = r["target"] ?: "",
+                    detail = detail
+                )
+            }
+        } }
+
+    suspend fun fetchLoggingRules(client: MikrotikClient): List<LoggingRuleEntry> =
+        withContext(Dispatchers.IO) { synchronized(client) {
+            client.run("/system/logging/print").map { r ->
+                LoggingRuleEntry(
+                    id = r[".id"] ?: "",
+                    topics = r["topics"] ?: "",
+                    action = r["action"] ?: "",
+                    prefix = r["prefix"] ?: "",
+                    disabled = r["disabled"] == "true"
                 )
             }
         } }

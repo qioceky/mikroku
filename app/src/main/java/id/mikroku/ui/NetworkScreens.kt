@@ -40,6 +40,7 @@ import id.mikroku.data.FirewallRule
 import id.mikroku.data.IpAddressEntry
 import id.mikroku.data.NetworkRepo
 import id.mikroku.data.SessionManager
+import id.mikroku.data.SystemRepo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("ip", Fa.GLOBE, "Alamat IP", "IP yang terpasang di tiap interface"),
         MenuItem("dhcp", Fa.SERVER, "Server DHCP", "Server DHCP + pool alamat"),
         MenuItem("lease", Fa.TICKET, "Lease DHCP", "Perangkat yang sedang dapat alamat"),
+        MenuItem("dhcp-network", Fa.NETWORK_WIRED, "Network DHCP", "Gateway + DNS yang dibagikan ke klien DHCP"),
         MenuItem("dhcp-client", Fa.CLOUD_DOWN, "DHCP Client", "IP dari ISP, gateway, dan statusnya"),
         MenuItem("pool", Fa.DATABASE, "IP Pool", "Kumpulan alamat untuk DHCP/hotspot/PPP"),
         MenuItem("dns", Fa.BOOK, "DNS", "Server DNS, entri static, dan cache"),
@@ -68,6 +70,7 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("addrlist", Fa.ADDRESS_BOOK, "Address List", "Daftar alamat untuk firewall"),
         MenuItem("koneksi", Fa.DIAGRAM, "Koneksi Aktif", "Tracking koneksi yang sedang lewat"),
         MenuItem("service", Fa.BELL, "IP Service", "Service router: api, winbox, www, ssh"),
+        MenuItem("serviceport", Fa.ETHERNET, "Service Port", "Helper NAT per protokol: ftp, sip, pptp, dll"),
         MenuItem("sus", Fa.BUG, "SUS — Cek Kompromi", "Pindai indikasi router terkompromi (heuristik)")
     ),
     "Layanan" to listOf(
@@ -75,12 +78,14 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("kidcontrol", Fa.CHILD, "Kid Control", "Jadwal internet anak, pause, batas kecepatan"),
         MenuItem("pppoe", Fa.PLUG, "PPPoE", "Secret PPP + sesi aktif"),
         MenuItem("queue", Fa.LIST_OL, "Queue", "Simple queue + queue tree"),
+        MenuItem("queuetype", Fa.LAYER_GROUP, "Tipe Antrean", "Jenis antrean: sfq, pcq, pfifo, red"),
         MenuItem("wireless", Fa.TOWER, "Wireless", "SSID, mode, dan perangkat terhubung"),
         MenuItem("bridge", Fa.SITEMAP, "Bridge", "Bridge dan port-portnya"),
         MenuItem("vlan", Fa.TAGS, "VLAN", "Interface VLAN 802.1Q")
     ),
     "Sistem & Alat" to listOf(
         MenuItem("sistem", Fa.GEAR, "Sistem", "User, scheduler, script, log, file, backup"),
+        MenuItem("logging", Fa.FILE_LINES, "Logging", "Action + rule pencatatan log router"),
         MenuItem("tools", Fa.WRENCH, "Tools", "Ping, traceroute, bandwidth test, WoL"),
         MenuItem("konsol", Fa.TERMINAL, "Konsol API", "Jalankan perintah API mentah")
     )
@@ -186,6 +191,10 @@ fun NetworkSectionScreen(section: String, manager: SessionManager, onBack: () ->
         "ip" -> IpAddressScreen(manager, onBack)
         "dhcp" -> DhcpServerScreen(manager, onBack)
         "lease" -> DhcpLeaseScreen(manager, onBack)
+        "dhcp-network" -> DhcpNetworkScreen(manager, onBack)
+        "serviceport" -> ServicePortScreen(manager, onBack)
+        "queuetype" -> QueueTypeScreen(manager, onBack)
+        "logging" -> LoggingScreen(manager, onBack)
         "route" -> RouteScreen(manager, onBack)
         "arp" -> ArpScreen(manager, onBack)
         "firewall" -> FirewallScreen(manager, onBack)
@@ -385,6 +394,135 @@ private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                     Text(meta, color = Muted, fontSize = 12.sp)
                     StateTags("nonaktif" to e.disabled, "dinamis" to e.dynamic, "invalid" to e.invalid)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DhcpNetworkScreen(manager: SessionManager, onBack: () -> Unit) {
+    PollingSection(
+        title = "Network DHCP",
+        manager = manager,
+        onBack = onBack,
+        fetch = { NetworkRepo.fetchDhcpNetworks(it) },
+        emptyText = "Tidak ada network DHCP.",
+        itemKey = { it.id },
+        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpNetworks(it) }
+    ) { e ->
+        NeoCard {
+            Row {
+                StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
+                Column {
+                    Text(e.address, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    if (e.gateway.isNotBlank()) Text("gateway ${e.gateway}", color = Muted, fontSize = 12.sp)
+                    if (e.dnsServer.isNotBlank()) Text("DNS ${e.dnsServer}", color = Muted, fontSize = 12.sp)
+                    if (e.domain.isNotBlank()) Text("domain ${e.domain}", color = Muted, fontSize = 12.sp)
+                    StateTags("nonaktif" to e.disabled, "dinamis" to e.dynamic)
+                    if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueTypeScreen(manager: SessionManager, onBack: () -> Unit) {
+    PollingSection(
+        title = "Tipe Antrean",
+        manager = manager,
+        onBack = onBack,
+        fetch = { NetworkRepo.fetchQueueTypes(it) },
+        emptyText = "Tidak ada tipe antrean.",
+        itemKey = { it.id },
+        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchQueueTypes(it) }
+    ) { e ->
+        NeoCard {
+            Column {
+                Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                if (e.kind.isNotBlank()) Text("kind: ${e.kind}", color = Muted, fontSize = 12.sp)
+                if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServicePortScreen(manager: SessionManager, onBack: () -> Unit) {
+    PollingSection(
+        title = "Service Port",
+        manager = manager,
+        onBack = onBack,
+        fetch = { NetworkRepo.fetchServicePorts(it) },
+        emptyText = "Tidak ada service port.",
+        itemKey = { it.id },
+        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchServicePorts(it) }
+    ) { e ->
+        NeoCard {
+            Row {
+                StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
+                Column {
+                    Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    if (e.ports.isNotBlank()) Text("port: ${e.ports}", color = Muted, fontSize = 12.sp)
+                    if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
+                    StateTags("nonaktif" to e.disabled)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
+    var tick by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf("action") }
+    Column {
+        SectionHeader("Logging", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        KindChips(
+            options = listOf("action" to "Action", "rule" to "Rule"),
+            selected = tab,
+            onSelect = { tab = it }
+        )
+        Spacer(Modifier.height(10.dp))
+        if (tab == "action") {
+            PollingCards(
+                manager = manager, resetKey = "logaction", tick = tick, onChanged = { tick++ },
+                fetch = { SystemRepo.fetchLoggingActions(it) },
+                emptyText = "Tidak ada logging action.",
+                itemKey = { it.id },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchLoggingActions(it) }
+            ) { e, _ ->
+                NeoCard {
+                    Column {
+                        Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        if (e.target.isNotBlank()) Text("target: ${e.target}", color = Muted, fontSize = 12.sp)
+                        if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        } else {
+            PollingCards(
+                manager = manager, resetKey = "logrule", tick = tick, onChanged = { tick++ },
+                fetch = { SystemRepo.fetchLoggingRules(it) },
+                emptyText = "Tidak ada logging rule.",
+                itemKey = { it.id },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchLoggingRules(it) }
+            ) { e, _ ->
+                NeoCard {
+                    Row {
+                        StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
+                        Column {
+                            Text(
+                                e.topics.ifBlank { "-" },
+                                fontWeight = FontWeight.Black, fontSize = 15.sp
+                            )
+                            if (e.action.isNotBlank()) Text("→ ${e.action}", color = Muted, fontSize = 12.sp)
+                            if (e.prefix.isNotBlank()) Text("prefix: ${e.prefix}", color = Muted, fontSize = 11.sp)
+                            StateTags("nonaktif" to e.disabled)
+                        }
+                    }
                 }
             }
         }

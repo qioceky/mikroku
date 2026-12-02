@@ -32,6 +32,9 @@ class M2Row(val entries: List<M2Entry>) {
     @Suppress("UNCHECKED_CAST")
     fun longs(key: Int): List<Long>? = find(key) { it is List<*> && (it.isEmpty() || it[0] is Long) } as? List<Long>
 
+    @Suppress("UNCHECKED_CAST")
+    fun strs(key: Int): List<String>? = find(key) { it is List<*> && (it.isEmpty() || it[0] is String) } as? List<String>
+
     /** Baris-baris dari field msg_array (0xfe0002 pada balasan GETALL). */
     @Suppress("UNCHECKED_CAST")
     fun rows(key: Int): List<M2Row> {

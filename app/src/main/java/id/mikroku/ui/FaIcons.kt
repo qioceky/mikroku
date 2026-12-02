@@ -55,6 +55,9 @@ object Fa {
     const val ROTATE_RIGHT = ""
     const val USER = ""
     const val LOCK = ""
+    const val ETHERNET = ""
+    const val LAYER_GROUP = ""
+    const val FILE_LINES = ""
 }
 
 private object FaTypeface {

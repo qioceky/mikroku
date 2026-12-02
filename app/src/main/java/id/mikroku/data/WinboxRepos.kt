@@ -31,6 +31,17 @@ import java.nio.ByteOrder
  *   0x000c8b=channel "5745/20/ac")
  * - [88,1] registration-table (0x01=MAC, 0x02=interface row-id)
  * - [88,14] security-profiles (0x02=nama, 0x15=kunci WPA2 polos)
+ *
+ * v1.6.4 (batch 1 layar baru dari handler terpetakan):
+ * - [23,2] DHCP network (0x01=network be32, 0x03=gateway[], 0x04=dns[])
+ * - [20,10] queue type (0x16=nama, 0x15=kind code — arti kode belum
+ *   terpetakan, ditampilkan sebagai angka)
+ * - [20,33] service-port (0x01=nama, 0x02=ports[]; sip: 0x03=direct-media,
+ *   0x04=timeout dtk)
+ * - [3,1] logging action (0x01=nama, 0x03/0x05=baris, 0x08=port remote,
+ *   0x10=file disk)
+ * - [3,2] logging rule (0x01=topics, 0x04=action — dicoba sebagai row-id
+ *   ke [3,1], bila tidak cocok ditampilkan sebagai kode)
  */
 object WinboxRepos {
 
@@ -285,6 +296,91 @@ object WinboxRepos {
                 wpa2Key = r.str(0x000015) ?: "",
                 isDefault = name == "default",
                 comment = r.str(M2Codec.STD_COMMENT) ?: ""
+            )
+        }
+    } }
+
+    suspend fun fetchDhcpNetworks(client: WinboxClient): List<DhcpNetworkEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(23, 2).map { r ->
+            DhcpNetworkEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                address = be32Ip(r.long(0x000001)),
+                gateway = r.longs(0x000003)?.joinToString(",") { be32Ip(it) } ?: "",
+                dnsServer = r.longs(0x000004)?.joinToString(",") { be32Ip(it) } ?: "",
+                domain = "",
+                comment = r.str(M2Codec.STD_COMMENT) ?: "",
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
+                dynamic = r.bool(M2Codec.STD_DYNAMIC) ?: false
+            )
+        }
+    } }
+
+    suspend fun fetchQueueTypes(client: WinboxClient): List<QueueTypeEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(20, 10).map { r ->
+            QueueTypeEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = r.str(0x000016) ?: "-",
+                // Arti kind code belum terpetakan dari data lapangan;
+                // tampilkan angka apa adanya.
+                kind = r.long(0x000015)?.let { "kode $it" } ?: "",
+                detail = ""
+            )
+        }
+    } }
+
+    suspend fun fetchServicePorts(client: WinboxClient): List<ServicePortEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(20, 33).map { r ->
+            val detail = buildList {
+                r.bool(0x000003)?.let { add("sip-direct-media=$it") }
+                r.long(0x000004)?.let { add("sip-timeout=${it}s") }
+            }.joinToString(" • ")
+            ServicePortEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = r.str(0x000001) ?: "-",
+                ports = r.longs(0x000002)?.joinToString(",") ?: "",
+                detail = detail,
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false
+            )
+        }
+    } }
+
+    suspend fun fetchLoggingActions(client: WinboxClient): List<LoggingActionEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(3, 1).map { r ->
+            val detail = buildList {
+                (r.long(0x000003) ?: r.long(0x000005))?.let { add("baris=$it") }
+                r.long(0x000008)?.let { add("port-remote=$it") }
+                // Catatan lapangan menulis "f16" tanpa hex eksplisit;
+                // coba 0x10 lalu 0x16 — yang berisi path menang.
+                (r.str(0x000010) ?: r.str(0x000016))?.takeIf { it.isNotBlank() }
+                    ?.let { add("file=$it") }
+            }.joinToString(" • ")
+            LoggingActionEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = r.str(0x000001) ?: "-",
+                target = "",
+                detail = detail
+            )
+        }
+    } }
+
+    suspend fun fetchLoggingRules(client: WinboxClient): List<LoggingRuleEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        val actionNames = try {
+            client.getAll(3, 1).associate { it.long(M2Codec.STD_ID) to (it.str(0x000001) ?: "") }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+        client.getAll(3, 2).map { r ->
+            val topics = r.strs(0x000001)?.joinToString(",")
+                ?: r.longs(0x000001)?.joinToString(",")
+                ?: ""
+            val actionCode = r.long(0x000004)
+            LoggingRuleEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                topics = topics,
+                action = actionNames[actionCode]?.takeIf { it.isNotBlank() }
+                    ?: actionCode?.let { "kode $it" } ?: "",
+                prefix = "",
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false
             )
         }
     } }

@@ -39,6 +39,32 @@ data class DhcpLeaseEntry(
     val comment: String
 )
 
+data class DhcpNetworkEntry(
+    val id: String,
+    val address: String,
+    val gateway: String,
+    val dnsServer: String,
+    val domain: String,
+    val comment: String,
+    val disabled: Boolean,
+    val dynamic: Boolean
+)
+
+data class QueueTypeEntry(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val detail: String
+)
+
+data class ServicePortEntry(
+    val id: String,
+    val name: String,
+    val ports: String,
+    val detail: String,
+    val disabled: Boolean
+)
+
 data class RouteEntry(
     val id: String,
     val dstAddress: String,
@@ -174,6 +200,57 @@ object NetworkRepo {
                     dynamic = r["dynamic"] == "true",
                     disabled = r["disabled"] == "true",
                     comment = r["comment"] ?: ""
+                )
+            }
+        } }
+
+    suspend fun fetchDhcpNetworks(client: MikrotikClient): List<DhcpNetworkEntry> =
+        withContext(Dispatchers.IO) { synchronized(client) {
+            client.run("/ip/dhcp-server/network/print").map { r ->
+                DhcpNetworkEntry(
+                    id = r[".id"] ?: (r["address"] ?: ""),
+                    address = r["address"] ?: "-",
+                    gateway = r["gateway"] ?: "",
+                    dnsServer = r["dns-server"] ?: "",
+                    domain = r["domain"] ?: "",
+                    comment = r["comment"] ?: "",
+                    disabled = r["disabled"] == "true",
+                    dynamic = r["dynamic"] == "true"
+                )
+            }
+        } }
+
+    suspend fun fetchQueueTypes(client: MikrotikClient): List<QueueTypeEntry> =
+        withContext(Dispatchers.IO) { synchronized(client) {
+            client.run("/queue/type/print").map { r ->
+                val detail = listOf(
+                    "pcq-rate", "pcq-limit", "pcq-total-limit", "pcq-classifier",
+                    "pcq-burst-rate", "pcq-burst-threshold", "pcq-burst-time",
+                    "sfq-perturb", "red-limit", "red-min-threshold", "red-max-threshold",
+                    "red-burst", "pfifo-limit", "bfifo-limit"
+                ).mapNotNull { k -> r[k]?.takeIf { it.isNotBlank() }?.let { "$k=$it" } }
+                    .joinToString(" • ")
+                QueueTypeEntry(
+                    id = r[".id"] ?: (r["name"] ?: ""),
+                    name = r["name"] ?: "-",
+                    kind = r["kind"] ?: "",
+                    detail = detail
+                )
+            }
+        } }
+
+    suspend fun fetchServicePorts(client: MikrotikClient): List<ServicePortEntry> =
+        withContext(Dispatchers.IO) { synchronized(client) {
+            client.run("/ip/firewall/service-port/print").map { r ->
+                val detail = listOf("sip-direct-media", "sip-timeout")
+                    .mapNotNull { k -> r[k]?.takeIf { it.isNotBlank() }?.let { "$k=$it" } }
+                    .joinToString(" • ")
+                ServicePortEntry(
+                    id = r[".id"] ?: (r["name"] ?: ""),
+                    name = r["name"] ?: "-",
+                    ports = r["ports"] ?: "",
+                    detail = detail,
+                    disabled = r["disabled"] == "true"
                 )
             }
         } }
