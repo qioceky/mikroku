@@ -54,6 +54,19 @@ data class BridgePortEntry(
     val pvid: String,
     val status: String,
     val disabled: Boolean,
+    val comment: String,
+    /** Detail tambahan (WinBox: path-cost + prioritas + hw-offload). */
+    val detail: String = ""
+)
+
+data class BridgeHostEntry(
+    val id: String,
+    val macAddress: String,
+    val interfaceName: String,
+    val bridge: String,
+    val age: String,
+    val dynamic: Boolean,
+    val disabled: Boolean,
     val comment: String
 )
 
@@ -119,7 +132,9 @@ data class NeighborEntry(
     val identity: String,
     val version: String,
     val board: String,
-    val uptime: String
+    val uptime: String,
+    /** Detail tambahan (WinBox: platform + string 0x06 yang belum teridentifikasi). */
+    val detail: String = ""
 )
 
 /** Repo fitur lanjutan (v0.6): wireless, bridge, VLAN, bandwidth test, konsol. */
@@ -183,6 +198,22 @@ object AdvancedRepo {
                     bridge = r["bridge"] ?: "",
                     pvid = r["pvid"] ?: "",
                     status = r["status"] ?: "",
+                    disabled = r["disabled"] == "true",
+                    comment = r["comment"] ?: ""
+                )
+            }
+        } }
+
+    suspend fun fetchBridgeHosts(client: MikrotikClient): List<BridgeHostEntry> =
+        withContext(Dispatchers.IO) { synchronized(client) {
+            client.run("/interface/bridge/host/print").map { r ->
+                BridgeHostEntry(
+                    id = r[".id"] ?: (r["mac-address"] ?: ""),
+                    macAddress = r["mac-address"] ?: "",
+                    interfaceName = r["on-interface"] ?: "",
+                    bridge = r["bridge"] ?: "",
+                    age = r["age"] ?: "",
+                    dynamic = r["dynamic"] == "true",
                     disabled = r["disabled"] == "true",
                     comment = r["comment"] ?: ""
                 )

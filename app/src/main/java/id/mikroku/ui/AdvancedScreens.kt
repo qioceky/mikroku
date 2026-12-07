@@ -254,7 +254,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
     Column {
         SectionHeader("Bridge", onBack) { tick++ }
         Spacer(Modifier.height(10.dp))
-        KindChips(listOf("bridge" to "Bridge", "port" to "Port"), kind) { kind = it }
+        KindChips(listOf("bridge" to "Bridge", "port" to "Port", "host" to "Host"), kind) { kind = it }
         Spacer(Modifier.height(10.dp))
         if (kind == "bridge") {
             NeoButton("+ Tambah Bridge", fill = CardFill) { form = bridgeForm(null) }
@@ -294,12 +294,13 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                 }
             }
-        } else {
+        } else if (kind == "port") {
             NeoButton("+ Tambah Port", fill = CardFill) { form = bridgePortForm(null) }
             Spacer(Modifier.height(10.dp))
             PollingCards(
                 manager = manager, resetKey = "br-port", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchBridgePorts(it) },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchBridgePorts(it) },
                 emptyText = "Belum ada port bridge.",
                 itemKey = { it.id }
             ) { e, changed ->
@@ -314,6 +315,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                                 if (e.status.isNotBlank()) append(" • ${e.status}")
                             }
                             if (meta.isNotBlank()) Text(meta, color = Muted, fontSize = 11.sp)
+                            if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
                             StateTags("nonaktif" to e.disabled)
                             if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
                         }
@@ -331,6 +333,27 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                             manager.runNoRetry { CrudRepo.remove(it, "/interface/bridge/port", e.id) }
                         }, onDone = changed)
                     }
+                }
+            }
+        } else {
+            // Tab Host: tabel host bridge (read-only, tanpa tombol ubah).
+            PollingCards(
+                manager = manager, resetKey = "br-host", tick = tick, onChanged = { tick++ },
+                fetch = { AdvancedRepo.fetchBridgeHosts(it) },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchBridgeHosts(it) },
+                emptyText = "Belum ada host bridge.",
+                itemKey = { it.id }
+            ) { e, _ ->
+                NeoCard {
+                    Text(e.macAddress.ifBlank { "-" }, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    val meta = buildString {
+                        if (e.interfaceName.isNotBlank()) append("via ${e.interfaceName}")
+                        if (e.bridge.isNotBlank()) append(" • bridge ${e.bridge}")
+                        if (e.age.isNotBlank()) append(" • umur ${e.age}")
+                    }
+                    if (meta.isNotBlank()) Text(meta, color = Muted, fontSize = 11.sp)
+                    StateTags("dinamis" to e.dynamic, "nonaktif" to e.disabled)
+                    if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -710,6 +733,7 @@ fun NeighborScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "neighbor", tick = tick, onChanged = { tick++ },
             fetch = { AdvancedRepo.fetchNeighbors(it) },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchNeighbors(it) },
             emptyText = "Belum ada neighbor terdeteksi.",
             itemKey = { it.id.ifBlank { (it.address + it.macAddress).hashCode().toString() } }
         ) { e, _ ->
@@ -730,6 +754,7 @@ fun NeighborScreen(manager: SessionManager, onBack: () -> Unit) {
                     if (e.uptime.isNotBlank()) append(" • uptime ${e.uptime}")
                 }
                 if (line2.isNotBlank()) Text(line2, color = Muted, fontSize = 11.sp)
+                if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
             }
         }
     }

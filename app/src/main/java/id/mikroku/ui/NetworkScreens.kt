@@ -620,6 +620,7 @@ private fun RouteScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "route", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchRoutes(it) },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchRoutes(it) },
             emptyText = "Tabel rute kosong.",
             itemKey = { it.id }
         ) { e, onChanged ->
@@ -694,6 +695,7 @@ private fun AddressListScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "addrlist", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchAddressList(it) },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchAddressList(it) },
             emptyText = "Address list kosong.",
             itemKey = { it.id }
         ) { e, onChanged ->
@@ -859,7 +861,11 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
     LaunchedEffect(manager, tick) {
         while (isActive) {
             try {
-                info = manager.run { NetworkRepo.fetchDns(it) }
+                info = if (manager.isWinbox) {
+                    manager.runWinbox { id.mikroku.data.WinboxRepos.fetchDns(it) }
+                } else {
+                    manager.run { NetworkRepo.fetchDns(it) }
+                }
                 error = null
             } catch (e: Exception) {
                 error = friendlyError(e)
@@ -1012,13 +1018,14 @@ private fun FirewallScreen(manager: SessionManager, onBack: () -> Unit) {
         while (isActive) {
             try {
                 rules = if (manager.isWinbox) {
-                    if (kind != "nat") {
-                        throw ApiException(
+                    when (kind) {
+                        "nat" -> manager.runWinbox { id.mikroku.data.WinboxRepos.fetchFirewallNat(it) }
+                        "filter" -> manager.runWinbox { id.mikroku.data.WinboxRepos.fetchFirewallFilter(it) }
+                        else -> throw ApiException(
                             "Firewall $kind belum tersedia lewat WinBox — " +
-                                "baru NAT yang terpetakan. Pakai metode API/API-SSL untuk $kind."
+                                "baru NAT dan Filter yang terpetakan. Pakai metode API/API-SSL untuk $kind."
                         )
                     }
-                    manager.runWinbox { id.mikroku.data.WinboxRepos.fetchFirewallNat(it) }
                 } else {
                     manager.run { NetworkRepo.fetchFirewall(it, kind) }
                 }

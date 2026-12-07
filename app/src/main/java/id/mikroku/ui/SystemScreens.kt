@@ -249,6 +249,7 @@ private fun UsersSection(manager: SessionManager, tick: Int, onChanged: () -> Un
         PollingCards(
             manager = manager, resetKey = "sys-user", tick = tick, onChanged = onChanged,
             fetch = { SystemRepo.fetchUsers(it) },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchUsers(it) },
             emptyText = "Tidak ada user.",
             itemKey = { it.id }
         ) { e, changed ->
@@ -292,6 +293,7 @@ private fun GroupsSection(manager: SessionManager, tick: Int) {
     PollingCards(
         manager = manager, resetKey = "sys-grup", tick = tick, onChanged = {},
         fetch = { SystemRepo.fetchGroups(it) },
+        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchUserGroups(it) },
         emptyText = "Tidak ada grup user.",
         itemKey = { it.id }
     ) { e, _ ->
