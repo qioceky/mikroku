@@ -227,7 +227,6 @@ object WinboxWrite {
         }
         return mask
     }
-    }
 
     fun loggingActionRowId(client: WinboxClient, name: String): Long =
         client.getAll(3, 1)
