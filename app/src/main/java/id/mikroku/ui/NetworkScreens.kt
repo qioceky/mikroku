@@ -385,7 +385,6 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
     }
 }
 
-@Composable
 private fun dhcpServerForm(existing: id.mikroku.data.DhcpServerEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -475,7 +474,6 @@ private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 
-@Composable
 private fun dhcpNetworkForm(existing: id.mikroku.data.DhcpNetworkEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -564,7 +562,6 @@ private fun DhcpNetworkScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 
-@Composable
 private fun queueTypeForm(existing: id.mikroku.data.QueueTypeEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -634,7 +631,6 @@ private fun QueueTypeScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 
-@Composable
 private fun servicePortForm(existing: id.mikroku.data.ServicePortEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -714,7 +710,6 @@ private fun ServicePortScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 
-@Composable
 private fun loggingActionForm(existing: id.mikroku.data.LoggingActionEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -862,7 +857,6 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 
-@Composable
 private fun dhcpLeaseForm(existing: id.mikroku.data.DhcpLeaseEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -1230,7 +1224,6 @@ private fun ConnectionsScreen(manager: SessionManager, onBack: () -> Unit) {
     }
 }
 
-@Composable
 private fun arpForm(existing: id.mikroku.data.ArpEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
@@ -1336,7 +1329,6 @@ fun SmallButton(
     }
 }
 
-@Composable
 private fun dnsStaticForm(existing: id.mikroku.data.DnsStaticEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(

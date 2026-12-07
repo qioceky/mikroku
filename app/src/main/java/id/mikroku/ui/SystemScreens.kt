@@ -305,7 +305,6 @@ private fun UsersSection(manager: SessionManager, tick: Int, onChanged: () -> Un
     }
 }
 
-@Composable
 private fun groupForm(existing: id.mikroku.data.UserGroupEntry?): CrudFormSpec {
     val edit = existing != null
     // 18 policy dari katalog [13,3] (bit k = policy id k).

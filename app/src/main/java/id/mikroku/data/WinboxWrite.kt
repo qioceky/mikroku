@@ -200,48 +200,40 @@ object WinboxWrite {
     // Resolver referensi (nama -> row-id)
     // ------------------------------------------------------------------
 
-    suspend fun ifaceRowId(client: WinboxClient, name: String): Long = withContext(Dispatchers.IO) {
-        synchronized(client) {
-            client.getAll(20, 0)
-                .firstOrNull { it.str(0x010006) == name.trim() }
-                ?.long(M2Codec.STD_ID)
-                ?: throw ApiException("Interface \"$name\" tidak ditemukan di router")
-        }
-    }
+    // Biasa (bukan suspend): dipanggil dari dalam blok synchronized(client)
+    // pemanggil, jadi tidak boleh suspend di sini.
+    fun ifaceRowId(client: WinboxClient, name: String): Long =
+        client.getAll(20, 0)
+            .firstOrNull { it.str(0x010006) == name.trim() }
+            ?.long(M2Codec.STD_ID)
+            ?: throw ApiException("Interface \"$name\" tidak ditemukan di router")
 
-    suspend fun groupRowId(client: WinboxClient, name: String): Long = withContext(Dispatchers.IO) {
-        synchronized(client) {
-            client.getAll(13, 2)
-                .firstOrNull { it.str(0x000001) == name.trim() }
-                ?.long(M2Codec.STD_ID)
-                ?: throw ApiException("Grup \"$name\" tidak ditemukan di router")
-        }
-    }
+    fun groupRowId(client: WinboxClient, name: String): Long =
+        client.getAll(13, 2)
+            .firstOrNull { it.str(0x000001) == name.trim() }
+            ?.long(M2Codec.STD_ID)
+            ?: throw ApiException("Grup \"$name\" tidak ditemukan di router")
 
     /** Nama policy (katalog [13,3], bit k = policy id k) -> mask f2 [13,2]. */
-    suspend fun policyMask(client: WinboxClient, names: List<String>): Long = withContext(Dispatchers.IO) {
-        synchronized(client) {
-            val catalog = client.getAll(13, 3).associate {
-                (it.str(0x000002) ?: "") to (it.long(M2Codec.STD_ID) ?: 0L)
-            }
-            var mask = 0L
-            for (n in names) {
-                val id = catalog[n.trim()]
-                    ?: throw ApiException("Policy tidak dikenal: $n")
-                mask = mask or (1L shl id.toInt())
-            }
-            mask
+    fun policyMask(client: WinboxClient, names: List<String>): Long {
+        val catalog = client.getAll(13, 3).associate {
+            (it.str(0x000002) ?: "") to (it.long(M2Codec.STD_ID) ?: 0L)
         }
+        var mask = 0L
+        for (n in names) {
+            val id = catalog[n.trim()]
+                ?: throw ApiException("Policy tidak dikenal: $n")
+            mask = mask or (1L shl id.toInt())
+        }
+        return mask
+    }
     }
 
-    suspend fun loggingActionRowId(client: WinboxClient, name: String): Long = withContext(Dispatchers.IO) {
-        synchronized(client) {
-            client.getAll(3, 1)
-                .firstOrNull { it.str(0x000001) == name.trim() }
-                ?.long(M2Codec.STD_ID)
-                ?: throw ApiException("Logging action \"$name\" tidak ditemukan di router")
-        }
-    }
+    fun loggingActionRowId(client: WinboxClient, name: String): Long =
+        client.getAll(3, 1)
+            .firstOrNull { it.str(0x000001) == name.trim() }
+            ?.long(M2Codec.STD_ID)
+            ?: throw ApiException("Logging action \"$name\" tidak ditemukan di router")
 
     // ------------------------------------------------------------------
     // Primitif tulis + read-back
