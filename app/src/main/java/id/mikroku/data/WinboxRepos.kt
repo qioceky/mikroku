@@ -599,6 +599,26 @@ object WinboxRepos {
         }
     } }
 
+    /**
+     * Bridge [20,0] tipe 12 (v1.7.0 — tab Bridge jadi bisa baca lewat
+     * WinBox; protocol-mode tidak terpetakan di [20,0], tampil kosong).
+     */
+    suspend fun fetchBridges(client: WinboxClient): List<BridgeEntry> = withContext(Dispatchers.IO) { synchronized(client) {
+        client.getAll(20, 0).filter { r ->
+            r.long(0x010001) == 12L || r.str(0x01001E) == "bridge"
+        }.map { r ->
+            BridgeEntry(
+                id = (r.long(M2Codec.STD_ID) ?: 0L).toString(),
+                name = r.str(0x010006) ?: "-",
+                protocolMode = "",
+                macAddress = macStr(r.bytes(0x0003E9) ?: r.bytes(0x000404)),
+                running = r.bool(0x01000E) ?: false,
+                disabled = r.bool(M2Codec.STD_DISABLED) ?: false,
+                comment = r.str(M2Codec.STD_COMMENT) ?: ""
+            )
+        }
+    } }
+
     suspend fun fetchBridgePorts(client: WinboxClient): List<BridgePortEntry> = withContext(Dispatchers.IO) { synchronized(client) {
         val names = ifaceNameMap(client)
         client.getAll(16, 2).map { r ->

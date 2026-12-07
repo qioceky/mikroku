@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.mikroku.api.MikrotikClient
 import id.mikroku.data.SessionManager
+import id.mikroku.winbox.WinboxClient
 import kotlinx.coroutines.launch
 
 /** Satu kolom pada form tambah/edit. */
@@ -58,7 +59,12 @@ class CrudFormSpec(
     val isEdit: Boolean,
     val fields: List<CrudField>,
     /** Kirim nilai form (sudah disaring) ke router; lempar exception bila gagal. */
-    val submit: suspend (MikrotikClient, Map<String, String>) -> Unit
+    val submit: suspend (MikrotikClient, Map<String, String>) -> Unit,
+    /**
+     * Jalur tulis WinBox (v1.7.0). Bila null pada profil WinBox, simpan
+     * memakai jalur API dan melempar pesan jujur WINBOX_UNSUPPORTED.
+     */
+    val submitWinbox: (suspend (WinboxClient, Map<String, String>) -> Unit)? = null
 )
 
 /**
@@ -103,7 +109,16 @@ fun CrudFormScreen(
             saving = true
             error = null
             try {
-                manager.runNoRetry { spec.submit(it, effective) }
+                // Tulis SEKALI tanpa pengulangan otomatis (runNoRetry /
+                // runWinboxNoRetry): hasil tulis yang putus di tengah
+                // ambigu — mengulang bisa menggandakan data.
+                if (manager.isWinbox) {
+                    val wb = spec.submitWinbox
+                    if (wb != null) manager.runWinboxNoRetry { wb(it, effective) }
+                    else manager.runNoRetry { spec.submit(it, effective) }
+                } else {
+                    manager.runNoRetry { spec.submit(it, effective) }
+                }
                 onDone()
             } catch (e: Exception) {
                 error = friendlyError(e)

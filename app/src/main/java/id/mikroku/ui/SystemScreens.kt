@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.mikroku.api.ApiException
 import id.mikroku.data.CrudRepo
 import id.mikroku.data.DashboardData
 import id.mikroku.data.FileEntry
@@ -137,6 +138,9 @@ private fun IdentitySection(manager: SessionManager, tick: Int) {
                     ),
                     submit = { client, v ->
                         SystemRepo.setIdentity(client, (v["name"] ?: "").trim())
+                    },
+                    submitWinbox = { wb, v ->
+                        id.mikroku.data.WinboxWrite.setIdentity(wb, (v["name"] ?: "").trim())
                     }
                 )
             }
@@ -231,6 +235,10 @@ private fun routerUserForm(existing: RouterUserEntry?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, "/user", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateUser(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addUser(wb, v)
         }
     )
 }
@@ -272,15 +280,24 @@ private fun UsersSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                 }
                 Spacer(Modifier.height(8.dp))
                 ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
-                    manager.run {
-                        CrudRepo.set(it, "/user", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes"))
-                    }
+                    manager.runWrite(
+                        api = { CrudRepo.set(it, "/user", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                        winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 13, 1, e.id, !e.disabled) }
+                    )
                 }, onDone = changed)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SmallButton("Edit") { form = routerUserForm(e) }
                     ConfirmActionButton("Hapus", run = {
-                        manager.runNoRetry { CrudRepo.remove(it, "/user", e.id) }
+                        if (manager.connectionProfile().username == e.name) {
+                            throw ApiException(
+                                "User \"${e.name}\" sedang dipakai untuk login ini — tidak bisa dihapus."
+                            )
+                        }
+                        manager.runWrite(
+                            api = { CrudRepo.remove(it, "/user", e.id) },
+                            winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 13, 1, e.id, "user RouterOS") }
+                        )
                     }, onDone = changed)
                 }
             }
@@ -289,26 +306,93 @@ private fun UsersSection(manager: SessionManager, tick: Int, onChanged: () -> Un
 }
 
 @Composable
+private fun groupForm(existing: id.mikroku.data.UserGroupEntry?): CrudFormSpec {
+    val edit = existing != null
+    // 18 policy dari katalog [13,3] (bit k = policy id k).
+    val policies = listOf(
+        "local", "telnet", "ssh", "ftp", "reboot", "read", "write", "policy",
+        "test", "winbox", "password", "web", "sniff", "sensitive", "api",
+        "romon", "dude", "tikapp"
+    )
+    return CrudFormSpec(
+        title = if (edit) "Edit Grup User" else "Tambah Grup User",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("name", "Nama Grup", existing?.name ?: "", required = true),
+            CrudField("policy", "Policy", existing?.policy ?: "",
+                hint = "pisah koma, mis. read, write, api, winbox",
+                options = policies)
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/user/group", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/user/group", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateGroup(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addGroup(wb, v)
+        }
+    )
+}
+
+@Composable
 private fun GroupsSection(manager: SessionManager, tick: Int) {
-    PollingCards(
-        manager = manager, resetKey = "sys-grup", tick = tick, onChanged = {},
-        fetch = { SystemRepo.fetchGroups(it) },
-        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchUserGroups(it) },
-        emptyText = "Tidak ada grup user.",
-        itemKey = { it.id }
-    ) { e, _ ->
-        NeoCard {
-            Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
-            if (e.policy.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    e.policy.replace(",", ", "),
-                    color = Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace
-                )
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null }, onCancel = { form = null })
+        return
+    }
+    Column {
+        NeoButton("+ Tambah Grup", fill = CardFill) { form = groupForm(null) }
+        Spacer(Modifier.height(10.dp))
+        PollingCards(
+            manager = manager, resetKey = "sys-grup", tick = tick, onChanged = {},
+            fetch = { SystemRepo.fetchGroups(it) },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchUserGroups(it) },
+            emptyText = "Tidak ada grup user.",
+            itemKey = { it.id }
+        ) { e, _ ->
+            NeoCard {
+                Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                if (e.policy.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        e.policy.replace(",", ", "),
+                        color = Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallButton("Edit") { form = groupForm(e) }
+                    ConfirmActionButton("Hapus", run = {
+                        if (e.name == "read" || e.name == "write" || e.name == "full") {
+                            throw ApiException("Grup bawaan \"${e.name}\" tidak bisa dihapus.")
+                        }
+                        val users = if (manager.isWinbox) {
+                            manager.runWinbox { id.mikroku.data.WinboxRepos.fetchUsers(it) }
+                        } else {
+                            manager.run { SystemRepo.fetchUsers(it) }
+                        }
+                        if (users.any { it.group == e.name }) {
+                            throw ApiException(
+                                "Grup \"${e.name}\" masih dipakai oleh user — pindahkan dulu user-nya."
+                            )
+                        }
+                        manager.runWrite(
+                            api = { CrudRepo.remove(it, "/user/group", e.id) },
+                            winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 13, 2, e.id, "grup user") }
+                        )
+                    }, onDone = {})
+                }
             }
         }
     }
 }
+
 
 private fun schedulerForm(existing: SchedulerEntry?): CrudFormSpec {
     val edit = existing != null

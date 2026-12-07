@@ -140,6 +140,41 @@ class SessionManager(
         else run { MonitorRepo.fetchInterfaces(it) }
 
     /**
+     * Jalankan [block] SATU kali tanpa pengulangan otomatis, pada backend
+     * WinBox. Padanan [runNoRetry] untuk tulis: bila koneksi putus di
+     * tengah aksi, hasilnya ambigu — mengulang bisa menggandakan data.
+     * Penolakan sah router (errno) BUKAN kegagalan koneksi: sesi tidak
+     * dibuang, exception diteruskan apa adanya.
+     */
+    suspend fun <T> runWinboxNoRetry(block: suspend (WinboxClient) -> T): T {
+        val s = ensure()
+        return try {
+            block(s.winbox ?: throw ApiException("Profil ini tidak memakai metode WinBox"))
+        } catch (e: IOException) {
+            invalidate()
+            throw e
+        }
+    }
+
+    /**
+     * Jalankan aksi tulis pada backend yang aktif: [api] untuk profil
+     * API/API-SSL, [winbox] untuk profil WinBox. Bila [winbox] null pada
+     * profil WinBox, lempar pesan jujur (WINBOX_UNSUPPORTED) agar layar
+     * yang belum terpetakan tulisnya menampilkan keterangan yang benar.
+     */
+    suspend fun runWrite(
+        api: suspend (MikrotikClient) -> Unit,
+        winbox: (suspend (WinboxClient) -> Unit)? = null
+    ) {
+        if (isWinbox) {
+            if (winbox != null) runWinboxNoRetry(winbox)
+            else throw ApiException(WINBOX_UNSUPPORTED)
+        } else {
+            runNoRetry(api)
+        }
+    }
+
+    /**
      * Jalankan [block] SATU kali tanpa pengulangan otomatis.
      * Untuk aksi tulis (tambah/ubah/hapus): bila koneksi putus di tengah
      * aksi, hasilnya ambigu — mengulang bisa menggandakan data. Sesi yang

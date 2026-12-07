@@ -231,6 +231,34 @@ class WinboxClient private constructor(
     /** GET_ONE untuk handler singleton (mis. [24,2] resource). */
     fun get(pid: Int, handler: Int): M2Row = query(pid, handler, M2Codec.CMD_GET)
 
+    // ------------------------------------------------------------------
+    // Perintah tulis (v1.7.0). Ack sukses berbentuk SYS-only telanjang
+    // dan TIDAK membuktikan apa-apa (field salah tcode diabaikan
+    // diam-diam) — pemanggil WAJIB read-back (lihat WinboxWrite).
+    // ------------------------------------------------------------------
+
+    /** SETOBJ: ubah field satu baris (merge — hanya field yang dikirim). */
+    fun setObj(pid: Int, handler: Int, rowId: Long, fields: ByteArray): M2Row =
+        query(pid, handler, M2Codec.CMD_SETOBJ, M2Codec.encU32(M2Codec.STD_ID, rowId) + fields)
+
+    /**
+     * ADDOBJ: tambah baris; balasan membawa 0xfe0001 = row-id baru.
+     * Jangan pernah kirim owner token 0xff001e (v7-only, efemeral).
+     */
+    fun addObj(pid: Int, handler: Int, fields: ByteArray): Long {
+        val row = query(pid, handler, M2Codec.CMD_ADDOBJ, fields)
+        return row.long(M2Codec.STD_ID)
+            ?: throw ApiException("ADDOBJ WinBox tidak mengembalikan row-id baru")
+    }
+
+    /** REMOVEOBJ: hapus baris berdasarkan row-id. */
+    fun removeObj(pid: Int, handler: Int, rowId: Long): M2Row =
+        query(pid, handler, M2Codec.CMD_REMOVEOBJ, M2Codec.encU32(M2Codec.STD_ID, rowId))
+
+    /** CMD_SET: tulis atribut handler singleton (mis. identity [24,1]). */
+    fun setSingleton(pid: Int, handler: Int, fields: ByteArray): M2Row =
+        query(pid, handler, M2Codec.CMD_SET, fields)
+
     /** GETCOUNT; null bila handler tidak menjawab hitungan. */
     fun getCount(pid: Int, handler: Int): Long? {
         val row = query(pid, handler, M2Codec.CMD_GETCOUNT, timeoutMs = 5_000)

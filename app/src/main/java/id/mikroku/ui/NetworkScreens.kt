@@ -319,6 +319,10 @@ private fun ipAddressForm(existing: IpAddressEntry?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, "/ip/address", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateIpAddress(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addIpAddress(wb, v)
         }
     )
 }
@@ -359,10 +363,20 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
                 }
                 if (!e.dynamic) {
                     Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/address", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, 1, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton("Edit") { form = ipAddressForm(e) }
                         ConfirmActionButton("Hapus", run = {
-                            manager.runNoRetry { CrudRepo.remove(it, "/ip/address", e.id) }
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/ip/address", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 20, 1, e.id, "alamat IP") }
+                            )
                         }, onDone = onChanged)
                     }
                 }
@@ -372,111 +386,398 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 @Composable
+private fun dhcpServerForm(existing: id.mikroku.data.DhcpServerEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Server DHCP" else "Tambah Server DHCP",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("name", "Nama Server", existing?.name ?: "", required = true),
+            CrudField("interface", "Interface", existing?.iface ?: "", required = true,
+                hint = "mis. bridge1, ether2"),
+            CrudField("address-pool", "Address Pool", existing?.addressPool ?: "",
+                hint = "kosong = pool default"),
+            CrudField("lease-time", "Lease Time", existing?.leaseTime ?: "",
+                hint = "mis. 1d, 10m — kosong = default router")
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/ip/dhcp-server", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/ip/dhcp-server", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateDhcpServer(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addDhcpServer(wb, v)
+        }
+    )
+}
+
+@Composable
 private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
-    PollingSection(
-        title = "Server DHCP",
-        manager = manager,
-        onBack = onBack,
-        fetch = { NetworkRepo.fetchDhcpServers(it) },
-        emptyText = "Tidak ada server DHCP.",
-        itemKey = { it.id },
-        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpServers(it) }
-    ) { e ->
-        NeoCard {
-            Row {
-                StatusDot(!e.disabled && !e.invalid, Modifier.padding(top = 4.dp, end = 7.dp))
-                Column {
-                    Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    val meta = buildString {
-                        append("di ${e.iface}")
-                        if (e.addressPool.isNotBlank()) append(" • pool ${e.addressPool}")
-                        if (e.leaseTime.isNotBlank()) append(" • sewa ${e.leaseTime}")
+    var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
+    Column {
+        SectionHeader("Server DHCP", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        NeoButton("+ Tambah Server DHCP", fill = CardFill) { form = dhcpServerForm(null) }
+        Spacer(Modifier.height(10.dp))
+        PollingCards(
+            manager = manager, resetKey = "dhcp-srv", tick = tick, onChanged = { tick++ },
+            fetch = { NetworkRepo.fetchDhcpServers(it) },
+            emptyText = "Tidak ada server DHCP.",
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpServers(it) }
+        ) { e, onChanged ->
+            NeoCard {
+                Row {
+                    StatusDot(!e.disabled && !e.invalid, Modifier.padding(top = 4.dp, end = 7.dp))
+                    Column {
+                        Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        val meta = buildString {
+                            append("di ${e.iface}")
+                            if (e.addressPool.isNotBlank()) append(" • pool ${e.addressPool}")
+                            if (e.leaseTime.isNotBlank()) append(" • sewa ${e.leaseTime}")
+                        }
+                        Text(meta, color = Muted, fontSize = 12.sp)
+                        StateTags("nonaktif" to e.disabled, "dinamis" to e.dynamic, "invalid" to e.invalid)
                     }
-                    Text(meta, color = Muted, fontSize = 12.sp)
-                    StateTags("nonaktif" to e.disabled, "dinamis" to e.dynamic, "invalid" to e.invalid)
+                }
+                if (!e.dynamic) {
+                    Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/dhcp-server", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 23, 0, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallButton("Edit") { form = dhcpServerForm(e) }
+                        ConfirmActionButton("Hapus", run = {
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/ip/dhcp-server", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 23, 0, e.id, "server DHCP") }
+                            )
+                        }, onDone = onChanged)
+                    }
                 }
             }
         }
     }
+}
+
+
+@Composable
+private fun dhcpNetworkForm(existing: id.mikroku.data.DhcpNetworkEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Network DHCP" else "Tambah Network DHCP",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("address", "Network", existing?.address ?: "", required = true,
+                hint = "mis. 192.168.88.0/24"),
+            CrudField("gateway", "Gateway", existing?.gateway ?: "",
+                hint = "pisah koma bila lebih dari satu"),
+            CrudField("dns-server", "DNS Server", existing?.dnsServer ?: "",
+                hint = "pisah koma bila lebih dari satu"),
+            CrudField("domain", "Domain", existing?.domain ?: ""),
+            CrudField("comment", "Komentar", existing?.comment ?: "")
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (k, value) -> value.isNotBlank() || k == "comment" }
+                CrudRepo.set(client, "/ip/dhcp-server/network", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/ip/dhcp-server/network", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateDhcpNetwork(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addDhcpNetwork(wb, v)
+        }
+    )
 }
 
 @Composable
 private fun DhcpNetworkScreen(manager: SessionManager, onBack: () -> Unit) {
-    PollingSection(
-        title = "Network DHCP",
-        manager = manager,
-        onBack = onBack,
-        fetch = { NetworkRepo.fetchDhcpNetworks(it) },
-        emptyText = "Tidak ada network DHCP.",
-        itemKey = { it.id },
-        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpNetworks(it) }
-    ) { e ->
-        NeoCard {
-            Row {
-                StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
-                Column {
-                    Text(e.address, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    if (e.gateway.isNotBlank()) Text("gateway ${e.gateway}", color = Muted, fontSize = 12.sp)
-                    if (e.dnsServer.isNotBlank()) Text("DNS ${e.dnsServer}", color = Muted, fontSize = 12.sp)
-                    if (e.domain.isNotBlank()) Text("domain ${e.domain}", color = Muted, fontSize = 12.sp)
-                    StateTags("nonaktif" to e.disabled, "dinamis" to e.dynamic)
-                    if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
+    var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
+    Column {
+        SectionHeader("Network DHCP", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        NeoButton("+ Tambah Network DHCP", fill = CardFill) { form = dhcpNetworkForm(null) }
+        Spacer(Modifier.height(10.dp))
+        PollingCards(
+            manager = manager, resetKey = "dhcp-net", tick = tick, onChanged = { tick++ },
+            fetch = { NetworkRepo.fetchDhcpNetworks(it) },
+            emptyText = "Tidak ada network DHCP.",
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpNetworks(it) }
+        ) { e, onChanged ->
+            NeoCard {
+                Row {
+                    StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
+                    Column {
+                        Text(e.address, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        if (e.gateway.isNotBlank()) Text("gateway ${e.gateway}", color = Muted, fontSize = 12.sp)
+                        if (e.dnsServer.isNotBlank()) Text("DNS ${e.dnsServer}", color = Muted, fontSize = 12.sp)
+                        if (e.domain.isNotBlank()) Text("domain ${e.domain}", color = Muted, fontSize = 11.sp)
+                        StateTags("nonaktif" to e.disabled, "dinamis" to e.dynamic)
+                        if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
+                    }
+                }
+                if (!e.dynamic) {
+                    Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/dhcp-server/network", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 23, 2, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallButton("Edit") { form = dhcpNetworkForm(e) }
+                        ConfirmActionButton("Hapus", run = {
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/ip/dhcp-server/network", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 23, 2, e.id, "network DHCP") }
+                            )
+                        }, onDone = onChanged)
+                    }
                 }
             }
         }
     }
+}
+
+
+@Composable
+private fun queueTypeForm(existing: id.mikroku.data.QueueTypeEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Tipe Antrean" else "Tambah Tipe Antrean",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("name", "Nama Tipe", existing?.name ?: "", required = true),
+            CrudField("kind", "Kind", existing?.kind?.substringBefore(" ") ?: "",
+                hint = "lewat WinBox baru pfifo yang terpetakan",
+                options = listOf("pfifo"))
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/queue/type", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/queue/type", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateQueueType(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addQueueType(wb, v)
+        }
+    )
 }
 
 @Composable
 private fun QueueTypeScreen(manager: SessionManager, onBack: () -> Unit) {
-    PollingSection(
-        title = "Tipe Antrean",
-        manager = manager,
-        onBack = onBack,
-        fetch = { NetworkRepo.fetchQueueTypes(it) },
-        emptyText = "Tidak ada tipe antrean.",
-        itemKey = { it.id },
-        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchQueueTypes(it) }
-    ) { e ->
-        NeoCard {
-            Column {
-                Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                if (e.kind.isNotBlank()) Text("kind: ${e.kind}", color = Muted, fontSize = 12.sp)
-                if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
+    var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
+    Column {
+        SectionHeader("Tipe Antrean", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        NeoButton("+ Tambah Tipe Antrean", fill = CardFill) { form = queueTypeForm(null) }
+        Spacer(Modifier.height(10.dp))
+        PollingCards(
+            manager = manager, resetKey = "qtype", tick = tick, onChanged = { tick++ },
+            fetch = { NetworkRepo.fetchQueueTypes(it) },
+            emptyText = "Tidak ada tipe antrean.",
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchQueueTypes(it) }
+        ) { e, onChanged ->
+            NeoCard {
+                Column {
+                    Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                    if (e.kind.isNotBlank()) Text("kind: ${e.kind}", color = Muted, fontSize = 12.sp)
+                    if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallButton("Edit") { form = queueTypeForm(e) }
+                    ConfirmActionButton("Hapus", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.remove(it, "/queue/type", e.id) },
+                            winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 20, 10, e.id, "tipe antrean") }
+                        )
+                    }, onDone = onChanged)
+                }
             }
         }
     }
 }
 
+
+@Composable
+private fun servicePortForm(existing: id.mikroku.data.ServicePortEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Service Port" else "Tambah Service Port",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("name", "Nama Service", existing?.name ?: "", required = true),
+            CrudField("ports", "Ports", existing?.ports ?: "",
+                hint = "mis. 21 atau 8000-9000, pisah koma")
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/ip/firewall/service-port", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/ip/firewall/service-port", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateServicePort(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addServicePort(wb, v)
+        }
+    )
+}
+
 @Composable
 private fun ServicePortScreen(manager: SessionManager, onBack: () -> Unit) {
-    PollingSection(
-        title = "Service Port",
-        manager = manager,
-        onBack = onBack,
-        fetch = { NetworkRepo.fetchServicePorts(it) },
-        emptyText = "Tidak ada service port.",
-        itemKey = { it.id },
-        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchServicePorts(it) }
-    ) { e ->
-        NeoCard {
-            Row {
-                StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
-                Column {
-                    Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    if (e.ports.isNotBlank()) Text("port: ${e.ports}", color = Muted, fontSize = 12.sp)
-                    if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
-                    StateTags("nonaktif" to e.disabled)
+    var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
+    Column {
+        SectionHeader("Service Port", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        NeoButton("+ Tambah Service Port", fill = CardFill) { form = servicePortForm(null) }
+        Spacer(Modifier.height(10.dp))
+        PollingCards(
+            manager = manager, resetKey = "svcport", tick = tick, onChanged = { tick++ },
+            fetch = { NetworkRepo.fetchServicePorts(it) },
+            emptyText = "Tidak ada service port.",
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchServicePorts(it) }
+        ) { e, onChanged ->
+            NeoCard {
+                Row {
+                    StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
+                    Column {
+                        Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        if (e.ports.isNotBlank()) Text("port: ${e.ports}", color = Muted, fontSize = 12.sp)
+                        if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
+                        StateTags("nonaktif" to e.disabled)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                    manager.runWrite(
+                        api = { CrudRepo.set(it, "/ip/firewall/service-port", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                        winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, 33, e.id, !e.disabled) }
+                    )
+                }, onDone = onChanged)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallButton("Edit") { form = servicePortForm(e) }
+                    ConfirmActionButton("Hapus", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.remove(it, "/ip/firewall/service-port", e.id) },
+                            winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 20, 33, e.id, "service port") }
+                        )
+                    }, onDone = onChanged)
                 }
             }
         }
     }
+}
+
+
+@Composable
+private fun loggingActionForm(existing: id.mikroku.data.LoggingActionEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Logging Action" else "Tambah Logging Action",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("name", "Nama Action", existing?.name ?: "", required = true),
+            CrudField("target", "Target", existing?.target ?: "",
+                hint = "lewat WinBox baru memory yang terpetakan",
+                options = listOf("memory"))
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/system/logging/action", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/system/logging/action", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateLoggingAction(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addLoggingAction(wb, v)
+        }
+    )
+}
+
+private fun loggingRuleForm(existing: id.mikroku.data.LoggingRuleEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Logging Rule" else "Tambah Logging Rule",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("topics", "Topics", existing?.topics ?: "", required = true,
+                hint = "pisah koma, mis. info, firewall"),
+            CrudField("action", "Action", existing?.action ?: "", required = true,
+                hint = "nama logging action, mis. memory"),
+            CrudField("prefix", "Prefix", existing?.prefix ?: "")
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/system/logging", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/system/logging", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateLoggingRule(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addLoggingRule(wb, v)
+        }
+    )
 }
 
 @Composable
 private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
     var tick by remember { mutableStateOf(0) }
     var tab by remember { mutableStateOf("action") }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
     Column {
         SectionHeader("Logging", onBack) { tick++ }
         Spacer(Modifier.height(10.dp))
@@ -487,29 +788,43 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
         )
         Spacer(Modifier.height(10.dp))
         if (tab == "action") {
+            NeoButton("+ Tambah Action", fill = CardFill) { form = loggingActionForm(null) }
+            Spacer(Modifier.height(10.dp))
             PollingCards(
                 manager = manager, resetKey = "logaction", tick = tick, onChanged = { tick++ },
                 fetch = { SystemRepo.fetchLoggingActions(it) },
                 emptyText = "Tidak ada logging action.",
                 itemKey = { it.id },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchLoggingActions(it) }
-            ) { e, _ ->
+            ) { e, onChanged ->
                 NeoCard {
                     Column {
                         Text(e.name, fontWeight = FontWeight.Black, fontSize = 15.sp)
                         if (e.target.isNotBlank()) Text("target: ${e.target}", color = Muted, fontSize = 12.sp)
                         if (e.detail.isNotBlank()) Text(e.detail, color = Muted, fontSize = 11.sp)
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallButton("Edit") { form = loggingActionForm(e) }
+                        ConfirmActionButton("Hapus", run = {
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/system/logging/action", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 3, 1, e.id, "logging action") }
+                            )
+                        }, onDone = onChanged)
+                    }
                 }
             }
         } else {
+            NeoButton("+ Tambah Rule", fill = CardFill) { form = loggingRuleForm(null) }
+            Spacer(Modifier.height(10.dp))
             PollingCards(
                 manager = manager, resetKey = "logrule", tick = tick, onChanged = { tick++ },
                 fetch = { SystemRepo.fetchLoggingRules(it) },
                 emptyText = "Tidak ada logging rule.",
                 itemKey = { it.id },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchLoggingRules(it) }
-            ) { e, _ ->
+            ) { e, onChanged ->
                 NeoCard {
                     Row {
                         StatusDot(!e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
@@ -523,17 +838,71 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
                             StateTags("nonaktif" to e.disabled)
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/system/logging", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 3, 2, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallButton("Edit") { form = loggingRuleForm(e) }
+                        ConfirmActionButton("Hapus", run = {
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/system/logging", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 3, 2, e.id, "logging rule") }
+                            )
+                        }, onDone = onChanged)
+                    }
                 }
             }
         }
     }
 }
 
+
+@Composable
+private fun dhcpLeaseForm(existing: id.mikroku.data.DhcpLeaseEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Lease DHCP" else "Tambah Lease DHCP",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("address", "Alamat IP", existing?.address ?: "", required = true),
+            CrudField("mac-address", "MAC Address", existing?.macAddress ?: "", required = true,
+                hint = "mis. AA:BB:CC:DD:EE:FF"),
+            CrudField("host-name", "Host Name", existing?.hostName ?: ""),
+            CrudField("comment", "Komentar", existing?.comment ?: "")
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (k, value) -> value.isNotBlank() || k == "comment" }
+                CrudRepo.set(client, "/ip/dhcp-server/lease", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/ip/dhcp-server/lease", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateDhcpLease(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addDhcpLease(wb, v)
+        }
+    )
+}
+
 @Composable
 private fun DhcpLeaseScreen(manager: SessionManager, onBack: () -> Unit) {
     var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
     Column {
         SectionHeader("Lease DHCP", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        NeoButton("+ Tambah Lease DHCP", fill = CardFill) { form = dhcpLeaseForm(null) }
         Spacer(Modifier.height(10.dp))
         PollingCards(
             manager = manager, resetKey = "lease", tick = tick, onChanged = { tick++ },
@@ -563,20 +932,45 @@ private fun DhcpLeaseScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                if (!e.disabled) {
+                    ConfirmActionButton("Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/dhcp-server/lease", e.id, mapOf("disabled" to "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 23, 1, e.id, true) }
+                        )
+                    }, onDone = onChanged)
+                } else {
+                    ConfirmActionButton("Aktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/dhcp-server/lease", e.id, mapOf("disabled" to "no")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 23, 1, e.id, false) }
+                        )
+                    }, onDone = onChanged)
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (e.dynamic) {
                         ConfirmActionButton("Jadikan Statis", run = {
-                            manager.runNoRetry { CrudRepo.makeLeaseStatic(it, e.id) }
+                            manager.runWrite(
+                                api = { CrudRepo.makeLeaseStatic(it, e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.makeLeaseStatic(it, e.id) }
+                            )
                         }, onDone = onChanged)
+                    } else {
+                        SmallButton("Edit") { form = dhcpLeaseForm(e) }
                     }
                     ConfirmActionButton("Hapus", run = {
-                        manager.runNoRetry { CrudRepo.remove(it, "/ip/dhcp-server/lease", e.id) }
+                        manager.runWrite(
+                            api = { CrudRepo.remove(it, "/ip/dhcp-server/lease", e.id) },
+                            winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 23, 1, e.id, "lease DHCP") }
+                        )
                     }, onDone = onChanged)
                 }
             }
         }
     }
 }
+
 
 private fun routeForm(existing: id.mikroku.data.RouteEntry?): CrudFormSpec {
     val edit = existing != null
@@ -599,6 +993,10 @@ private fun routeForm(existing: id.mikroku.data.RouteEntry?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, "/ip/route", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateRoute(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addRoute(wb, v)
         }
     )
 }
@@ -643,10 +1041,20 @@ private fun RouteScreen(manager: SessionManager, onBack: () -> Unit) {
                 }
                 if (!e.dynamic) {
                     Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/route", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 44, 1, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton("Edit") { form = routeForm(e) }
                         ConfirmActionButton("Hapus", run = {
-                            manager.runNoRetry { CrudRepo.remove(it, "/ip/route", e.id) }
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/ip/route", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 44, 1, e.id, "rute") }
+                            )
                         }, onDone = onChanged)
                     }
                 }
@@ -674,6 +1082,10 @@ private fun addressListForm(existing: id.mikroku.data.AddressListEntry?): CrudFo
             } else {
                 CrudRepo.add(client, "/ip/firewall/address-list", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateAddressList(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addAddressList(wb, v)
         }
     )
 }
@@ -706,10 +1118,20 @@ private fun AddressListScreen(manager: SessionManager, onBack: () -> Unit) {
                 if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
                 if (!e.dynamic) {
                     Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/firewall/address-list", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, 35, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton("Edit") { form = addressListForm(e) }
                         ConfirmActionButton("Hapus", run = {
-                            manager.runNoRetry { CrudRepo.remove(it, "/ip/firewall/address-list", e.id) }
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/ip/firewall/address-list", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 20, 35, e.id, "entri address-list") }
+                            )
                         }, onDone = onChanged)
                     }
                 }
@@ -809,29 +1231,91 @@ private fun ConnectionsScreen(manager: SessionManager, onBack: () -> Unit) {
 }
 
 @Composable
+private fun arpForm(existing: id.mikroku.data.ArpEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit Entri ARP" else "Tambah Entri ARP",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("address", "Alamat IP", existing?.address ?: "", required = true),
+            CrudField("mac-address", "MAC Address", existing?.macAddress ?: "", required = true,
+                hint = "mis. AA:BB:CC:DD:EE:FF"),
+            CrudField("interface", "Interface", existing?.iface ?: "", required = true,
+                hint = "mis. ether2, bridge1"),
+            CrudField("published", "Published", "",
+                options = listOf("yes", "no")),
+            CrudField("comment", "Komentar", "", skipBlankOnEdit = true)
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (k, value) -> value.isNotBlank() || k == "comment" }
+                CrudRepo.set(client, "/ip/arp", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/ip/arp", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateArp(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addArp(wb, v)
+        }
+    )
+}
+
+@Composable
 private fun ArpScreen(manager: SessionManager, onBack: () -> Unit) {
-    PollingSection(
-        title = "Tabel ARP",
-        manager = manager,
-        onBack = onBack,
-        fetch = { NetworkRepo.fetchArp(it) },
-        emptyText = "Tabel ARP kosong.",
-        itemKey = { it.id },
-        fetchWinbox = { id.mikroku.data.WinboxRepos.fetchArp(it) }
-    ) { e ->
-        NeoCard {
-            Row {
-                StatusDot(e.complete && !e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
-                Column {
-                    Text(e.address, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    if (e.macAddress.isNotBlank()) Text(e.macAddress, color = Muted, fontSize = 12.sp)
-                    if (e.iface.isNotBlank()) Text("di ${e.iface}", color = Muted, fontSize = 12.sp)
-                    StateTags("dinamis" to e.dynamic, "nonaktif" to e.disabled, "tidak lengkap" to !e.complete)
+    var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
+    Column {
+        SectionHeader("Tabel ARP", onBack) { tick++ }
+        Spacer(Modifier.height(10.dp))
+        NeoButton("+ Tambah Entri ARP", fill = CardFill) { form = arpForm(null) }
+        Spacer(Modifier.height(10.dp))
+        PollingCards(
+            manager = manager, resetKey = "arp", tick = tick, onChanged = { tick++ },
+            fetch = { NetworkRepo.fetchArp(it) },
+            emptyText = "Tabel ARP kosong.",
+            itemKey = { it.id },
+            fetchWinbox = { id.mikroku.data.WinboxRepos.fetchArp(it) }
+        ) { e, onChanged ->
+            NeoCard {
+                Row {
+                    StatusDot(e.complete && !e.disabled, Modifier.padding(top = 4.dp, end = 7.dp))
+                    Column {
+                        Text(e.address, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        if (e.macAddress.isNotBlank()) Text(e.macAddress, color = Muted, fontSize = 12.sp)
+                        if (e.iface.isNotBlank()) Text("di ${e.iface}", color = Muted, fontSize = 12.sp)
+                        StateTags("dinamis" to e.dynamic, "nonaktif" to e.disabled, "tidak lengkap" to !e.complete)
+                    }
+                }
+                if (!e.dynamic) {
+                    Spacer(Modifier.height(8.dp))
+                    ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/ip/arp", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, 8, e.id, !e.disabled) }
+                        )
+                    }, onDone = onChanged)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallButton("Edit") { form = arpForm(e) }
+                        ConfirmActionButton("Hapus", run = {
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/ip/arp", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 20, 8, e.id, "entri ARP") }
+                            )
+                        }, onDone = onChanged)
+                    }
                 }
             }
         }
     }
 }
+
 
 @Composable
 fun SmallButton(
@@ -853,10 +1337,75 @@ fun SmallButton(
 }
 
 @Composable
+private fun dnsStaticForm(existing: id.mikroku.data.DnsStaticEntry?): CrudFormSpec {
+    val edit = existing != null
+    return CrudFormSpec(
+        title = if (edit) "Edit DNS Static" else "Tambah DNS Static",
+        isEdit = edit,
+        fields = listOf(
+            CrudField("name", "Nama Host", existing?.name ?: "", required = true,
+                hint = "mis. server.lan"),
+            CrudField("address", "Alamat IP", existing?.address ?: "", required = true),
+            CrudField("ttl", "TTL", existing?.ttl ?: "",
+                hint = "mis. 1d atau 86400 — kosong = default router")
+        ),
+        submit = { client, v ->
+            if (edit) {
+                val attrs = v.filter { (_, value) -> value.isNotBlank() }
+                CrudRepo.set(client, "/ip/dns/static", existing!!.id, attrs)
+            } else {
+                CrudRepo.add(client, "/ip/dns/static", v.filterValues { it.isNotBlank() })
+            }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateDnsStatic(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addDnsStatic(wb, v)
+        }
+    )
+}
+
+private fun dnsSettingsForm(d: DnsInfo): CrudFormSpec {
+    return CrudFormSpec(
+        title = "Edit Pengaturan DNS",
+        isEdit = true,
+        fields = listOf(
+            CrudField("allow-remote-requests", "Terima Request DNS", if (d.allowRemoteRequests) "yes" else "no",
+                options = listOf("yes", "no")),
+            CrudField("cache-size", "Cache Size (KiB)", d.cacheSize,
+                hint = "mis. 2048"),
+            CrudField("cache-max-ttl", "Cache Max TTL", "",
+                hint = "mis. 1w atau 86400 — kosong = tidak diubah")
+        ),
+        submit = { client, v ->
+            val attrs = mutableListOf<String>()
+            v["allow-remote-requests"]?.takeIf { it.isNotBlank() }?.let {
+                attrs += "=allow-remote-requests=$it"
+            }
+            v["cache-size"]?.takeIf { it.isNotBlank() }?.let {
+                attrs += "=cache-size=$it"
+            }
+            v["cache-max-ttl"]?.takeIf { it.isNotBlank() }?.let {
+                attrs += "=cache-max-ttl=$it"
+            }
+            if (attrs.isNotEmpty()) client.runCommand("/ip/dns/set", *attrs.toTypedArray())
+        },
+        submitWinbox = { wb, v ->
+            id.mikroku.data.WinboxWrite.updateDnsSettings(wb, v)
+        }
+    )
+}
+
+@Composable
 private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
     var info by remember { mutableStateOf<DnsInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
+    var form by remember { mutableStateOf<CrudFormSpec?>(null) }
+    val f = form
+    if (f != null) {
+        CrudFormScreen(f, manager, onDone = { form = null; tick++ }, onCancel = { form = null })
+        return
+    }
 
     LaunchedEffect(manager, tick) {
         while (isActive) {
@@ -912,10 +1461,15 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
                                 color = Muted, fontSize = 12.sp
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        SmallButton("Edit Pengaturan") { form = dnsSettingsForm(d) }
                     }
                 }
                 item {
                     Text("DNS Static (${d.staticEntries.size})", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                }
+                item {
+                    NeoButton("+ Tambah DNS Static", fill = CardFill) { form = dnsStaticForm(null) }
                 }
                 if (d.staticEntries.isEmpty()) {
                     item { Text("Tidak ada entri DNS static.", color = Muted) }
@@ -936,6 +1490,23 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
                                     if (meta.isNotBlank()) Text(meta, color = Muted, fontSize = 11.sp)
                                     if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
                                 }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
+                                manager.runWrite(
+                                    api = { CrudRepo.set(it, "/ip/dns/static", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                                    winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 14, 1, e.id, !e.disabled, disabledKey = 0x000003) }
+                                )
+                            }, onDone = { tick++ })
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SmallButton("Edit") { form = dnsStaticForm(e) }
+                                ConfirmActionButton("Hapus", run = {
+                                    manager.runWrite(
+                                        api = { CrudRepo.remove(it, "/ip/dns/static", e.id) },
+                                        winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 14, 1, e.id, "entri DNS static") }
+                                    )
+                                }, onDone = { tick++ })
                             }
                         }
                     }
@@ -993,6 +1564,10 @@ private fun firewallForm(kind: String, existing: FirewallRule?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, path, v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateFirewallRule(wb, kind, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addFirewallRule(wb, kind, v)
         }
     )
 }
@@ -1130,11 +1705,10 @@ private fun FirewallScreen(manager: SessionManager, onBack: () -> Unit) {
                                 ) {
                                     scope.launch {
                                         try {
-                                            manager.run {
-                                                NetworkRepo.setFirewallDisabled(
-                                                    it, kind, rule.id, !rule.disabled
-                                                )
-                                            }
+                                            manager.runWrite(
+                                                api = { NetworkRepo.setFirewallDisabled(it, kind, rule.id, !rule.disabled) },
+                                                winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, if (kind == "nat") 5 else 3, rule.id, !rule.disabled) }
+                                            )
                                             actionMsg =
                                                 "Rule ${rule.chain}/${rule.action} ${if (rule.disabled) "diaktifkan" else "dinonaktifkan"}."
                                             tick++
@@ -1151,9 +1725,17 @@ private fun FirewallScreen(manager: SessionManager, onBack: () -> Unit) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SmallButton("Edit") { form = firewallForm(kind, rule) }
                                 ConfirmActionButton("Hapus", run = {
-                                    manager.runNoRetry {
-                                        CrudRepo.remove(it, "/ip/firewall/$kind", rule.id)
-                                    }
+                                    manager.runWrite(
+                                        api = { CrudRepo.remove(it, "/ip/firewall/$kind", rule.id) },
+                                        winbox = {
+                                            val handler = when (kind) {
+                                                "nat" -> 5
+                                                "filter" -> 3
+                                                else -> throw ApiException("Firewall $kind belum tersedia lewat WinBox")
+                                            }
+                                            id.mikroku.data.WinboxWrite.removeEntry(it, 20, handler, rule.id, "rule firewall")
+                                        }
+                                    )
                                 }, onDone = { tick++ })
                             }
                         }

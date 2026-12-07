@@ -53,6 +53,9 @@ private fun wirelessForm(existing: WirelessEntry): CrudFormSpec {
         submit = { client, v ->
             val attrs = v.filter { (k, value) -> value.isNotBlank() || k == "comment" }
             CrudRepo.set(client, "/interface/wireless", existing.id, attrs)
+        },
+        submitWinbox = { wb, v ->
+            id.mikroku.data.WinboxWrite.updateWireless(wb, existing.id, v)
         }
     )
 }
@@ -102,9 +105,10 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
-                        manager.run {
-                            CrudRepo.set(it, "/interface/wireless", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes"))
-                        }
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/interface/wireless", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, 0, e.id, !e.disabled) }
+                        )
                     }, onDone = changed)
                     Spacer(Modifier.height(8.dp))
                     SmallButton("Edit SSID / Mode") { form = wirelessForm(e) }
@@ -154,9 +158,10 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
                     e = e,
                     onEdit = { form = securityProfileForm(e) },
                     onDelete = if (e.isDefault) null else ({
-                        manager.runNoRetry {
-                            CrudRepo.remove(it, "/interface/wireless/security-profiles", e.id)
-                        }
+                        manager.runWrite(
+                            api = { CrudRepo.remove(it, "/interface/wireless/security-profiles", e.id) },
+                            winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 88, 14, e.id, "profil keamanan") }
+                        )
                     }),
                     onChanged = changed
                 )
@@ -188,6 +193,10 @@ private fun securityProfileForm(existing: SecurityProfileEntry?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, "/interface/wireless/security-profiles", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateSecurityProfile(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addSecurityProfile(wb, v)
         }
     )
 }
@@ -212,6 +221,10 @@ private fun bridgeForm(existing: BridgeEntry?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, "/interface/bridge", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateBridge(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addBridge(wb, v)
         }
     )
 }
@@ -237,6 +250,10 @@ private fun bridgePortForm(existing: BridgePortEntry?): CrudFormSpec {
             } else {
                 CrudRepo.add(client, "/interface/bridge/port", v.filterValues { it.isNotBlank() })
             }
+        },
+        submitWinbox = { wb, v ->
+            if (edit) id.mikroku.data.WinboxWrite.updateBridgePort(wb, existing!!.id, v)
+            else id.mikroku.data.WinboxWrite.addBridgePort(wb, v)
         }
     )
 }
@@ -262,6 +279,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
             PollingCards(
                 manager = manager, resetKey = "br", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchBridges(it) },
+                fetchWinbox = { id.mikroku.data.WinboxRepos.fetchBridges(it) },
                 emptyText = "Belum ada bridge.",
                 itemKey = { it.id }
             ) { e, changed ->
@@ -281,15 +299,19 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
-                        manager.run {
-                            CrudRepo.set(it, "/interface/bridge", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes"))
-                        }
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/interface/bridge", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 20, 0, e.id, !e.disabled) }
+                        )
                     }, onDone = changed)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton("Edit") { form = bridgeForm(e) }
                         ConfirmActionButton("Hapus", run = {
-                            manager.runNoRetry { CrudRepo.remove(it, "/interface/bridge", e.id) }
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/interface/bridge", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 20, 0, e.id, "bridge") }
+                            )
                         }, onDone = changed)
                     }
                 }
@@ -322,15 +344,19 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     ConfirmActionButton(if (e.disabled) "Aktifkan" else "Nonaktifkan", run = {
-                        manager.run {
-                            CrudRepo.set(it, "/interface/bridge/port", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes"))
-                        }
+                        manager.runWrite(
+                            api = { CrudRepo.set(it, "/interface/bridge/port", e.id, mapOf("disabled" to if (e.disabled) "no" else "yes")) },
+                            winbox = { id.mikroku.data.WinboxWrite.setDisabled(it, 16, 2, e.id, !e.disabled) }
+                        )
                     }, onDone = changed)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton("Edit") { form = bridgePortForm(e) }
                         ConfirmActionButton("Hapus", run = {
-                            manager.runNoRetry { CrudRepo.remove(it, "/interface/bridge/port", e.id) }
+                            manager.runWrite(
+                                api = { CrudRepo.remove(it, "/interface/bridge/port", e.id) },
+                                winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 16, 2, e.id, "port bridge") }
+                            )
                         }, onDone = changed)
                     }
                 }

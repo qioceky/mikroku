@@ -74,6 +74,12 @@ object M2Codec {
     const val CMD_GETALL = 0xFE0004
     const val CMD_GET = 0xFE000D
     const val CMD_GETCOUNT = 0xFE0015
+    // Perintah tulis (v1.7.0): SETOBJ = ubah baris, ADDOBJ = tambah baris,
+    // REMOVEOBJ = hapus baris, CMD_SET = tulis atribut singleton.
+    const val CMD_SETOBJ = 0xFE0003
+    const val CMD_ADDOBJ = 0xFE0005
+    const val CMD_REMOVEOBJ = 0xFE0006
+    const val CMD_SET = 0xFE000E
 
     fun parse(data: ByteArray): List<M2Entry> {
         val entries = mutableListOf<M2Entry>()
@@ -169,5 +175,26 @@ object M2Codec {
             val b = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(d.size.toShort())
             kh(key) + byteArrayOf(0x20) + b.array() + d
         }
+    }
+
+    /** Nilai raw (mis. MAC 6 byte): tcode 0x31 (<256 byte) atau 0x30. */
+    fun encRaw(key: Int, bytes: ByteArray): ByteArray {
+        return if (bytes.size < 256) {
+            kh(key) + byteArrayOf(0x31, bytes.size.toByte()) + bytes
+        } else {
+            val b = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(bytes.size.toShort())
+            kh(key) + byteArrayOf(0x30) + b.array() + bytes
+        }
+    }
+
+    /** Array string (0xA0): dipakai mis. topics logging rule. */
+    fun encStrArray(key: Int, values: List<String>): ByteArray {
+        val parts = values.map { s ->
+            val d = s.toByteArray(Charsets.UTF_8)
+            val b = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(d.size.toShort())
+            b.array() + d
+        }
+        val b = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(values.size.toShort())
+        return kh(key) + byteArrayOf(0xA0.toByte()) + b.array() + parts.fold(ByteArray(0)) { a, p -> a + p }
     }
 }
