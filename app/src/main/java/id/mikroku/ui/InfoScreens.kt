@@ -48,28 +48,37 @@ fun GuideScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(14.dp))
 
         StepCard(
-            "1", "Aktifkan service API di router",
-            "Buka Winbox → IP → Services. Aktifkan \"api\" (port 8728) atau lebih baik \"api-ssl\" (port 8729). " +
+            "1", "Pilih metode koneksi",
+            "Cara termudah: metode WinBox (8291) — login terenkripsi seperti aplikasi resmi, tanpa perlu mengaktifkan apa pun di router. " +
+                "Metode API/API-SSL juga tersedia, tetapi service-nya harus diaktifkan dulu di router (langkah 2)."
+        )
+        StepCard(
+            "2", "Aktifkan service API di router (khusus metode API)",
+            "Buka WinBox → IP → Services. Aktifkan \"api\" (port 8728) atau lebih baik \"api-ssl\" (port 8729). " +
                 "Isi kolom Available From dengan subnet LAN kamu (mis. 192.168.88.0/24) supaya API tidak terbuka ke jaringan lain."
         )
         StepCard(
-            "2", "Buat user khusus untuk MikroKu",
-            "Di Winbox → System → Users, buat group baru dengan policy: read + api (tambah write hanya bila nanti memakai fitur ubah). " +
-                "Lalu buat user baru di group itu dengan password kuat. Jangan pakai user admin utama untuk aplikasi."
+            "3", "Buat user khusus untuk MikroKu",
+            "Di WinBox → System → Users, buat grup baru dengan policy: read + winbox + api (tambah write hanya bila nanti memakai fitur ubah). " +
+                "Lalu buat user baru di grup itu dengan password kuat. Jangan pakai user admin utama untuk aplikasi."
         )
         StepCard(
-            "3", "Khusus API-SSL (8729)",
+            "4", "Khusus API-SSL (8729)",
             "api-ssl butuh sertifikat di router (System → Certificates) yang ditunjuk di IP → Services → api-ssl → Certificate. " +
-                "Tanpa sertifikat, api-ssl tetap bisa jalan tetapi koneksi tidak terverifikasi; MikroKu akan memberi tahu. " +
+                "Atau sambung lewat API 8728 lalu jalankan Menu → Tools → Siapkan API-SSL; MikroKu memasang sertifikatnya untukmu. " +
                 "Saat pertama kali tersambung via SSL, MikroKu menyimpan sidik jari sertifikat dan akan menolak bila sidik jari berubah."
         )
         StepCard(
-            "4", "Tambahkan router di MikroKu",
-            "Ketuk \"+ Tambah Router\", isi alamat IP router (mis. 192.168.88.1), port sesuai service yang aktif, username + password user API dari langkah 2, lalu Tes Koneksi."
+            "5", "Tambahkan router di MikroKu",
+            "Di tab MASUK, isi alamat IP router (mis. 192.168.88.1), pilih metode koneksi, isi user + password dari langkah 3, lalu ketuk Sambungkan. " +
+                "Centang simpan password agar profilnya tersimpan di tab TERSIMPAN."
         )
         StepCard(
-            "5", "Akses dari luar rumah",
-            "Jangan pernah membuka port 8728/8729 langsung ke internet. Bila perlu akses dari luar, hubungkan HP ke jaringan rumah lewat VPN (WireGuard/Tailscale) lalu pakai alamat IP LAN router seperti biasa."
+            "6", "Akses dari luar jaringan",
+            "Jangan pernah membuka port 8291/8728/8729 langsung ke internet. Bila router terjangkau dari VPS milikmu " +
+                "(mis. router dial-in VPN ke VPS), aktifkan Remote via SSH di profil router: MikroKu menyambung SSH ke VPS " +
+                "lalu meneruskan ke alamat router sebagaimana terlihat dari VPS. Alternatif lain: hubungkan HP ke jaringan " +
+                "rumah lewat VPN lalu pakai alamat IP LAN router seperti biasa."
         )
         Spacer(Modifier.height(10.dp))
         NeoCard(fill = MikroBlue) {
@@ -77,7 +86,7 @@ fun GuideScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Sejak RouterOS 6.43, login API mengirim password tanpa enkripsi di dalam koneksi. " +
-                    "Di port 8728 artinya password bisa terbaca bila ada yang menyadap LAN. Gunakan api-ssl (8729) atau VPN bila jaringan tidak sepenuhnya tepercaya.",
+                    "Di port 8728 artinya password bisa terbaca bila ada yang menyadap LAN. Gunakan WinBox (8291), api-ssl (8729), atau VPN bila jaringan tidak sepenuhnya tepercaya.",
                 fontSize = 12.sp
             )
         }
@@ -119,7 +128,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Text(
                 "Panel admin MikroTik RouterOS v6 dari HP: monitoring, admin penuh setara WinBox harian, " +
                     "transfer file SFTP, QuickSet, sampai backup otomatis ke HP. " +
-                    "Tanpa iklan, tanpa analytics, tanpa server tengah — HP tersambung langsung ke router kamu dan kredensial tersimpan terenkripsi di HP.",
+                    "Tanpa iklan, tanpa analitik, tanpa server tengah — HP tersambung langsung ke router kamu dan kredensial tersimpan terenkripsi di HP.",
                 fontSize = 13.sp
             )
             Spacer(Modifier.height(6.dp))

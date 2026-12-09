@@ -385,20 +385,20 @@ private fun LoginForm(
     onSave: () -> Unit, onConnect: () -> Unit, onQr: () -> Unit
 ) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        FormField("Address (IP router, boleh tambah :port)") {
+        FormField("Alamat router (boleh tambah :port)") {
             NeoField(address, onAddress, Fa.SERVER, placeholder = "192.168.88.1")
         }
-        FormField("Username") {
+        FormField("User router") {
             NeoField(username, onUsername, Fa.USER)
         }
-        FormField("Password") {
+        FormField("Password router") {
             NeoField(
                 password, onPassword, Fa.LOCK,
                 visualTransformation = if (passwordVisible) VisualTransformation.None
                 else PasswordVisualTransformation(),
                 trailing = {
                     Text(
-                        if (passwordVisible) "Sembunyi" else "Lihat",
+                        if (passwordVisible) "Tutup" else "Lihat",
                         fontWeight = FontWeight.Bold, fontSize = 12.sp,
                         modifier = Modifier
                             .clickable { onToggleVisible() }
@@ -430,7 +430,7 @@ private fun LoginForm(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Mode WinBox: login terenkripsi (EC-SRP5) tanpa perlu mengaktifkan API di router. " +
-                        "Layar yang tersedia: dashboard, interface, alamat IP — fitur lain menyusul.",
+                        "Hampir semua layar tersedia termasuk ubah/tambah/hapus; yang belum lewat WinBox: hotspot, PPP, mangle, pool, queue, scheduler, script.",
                     color = Muted, fontSize = 11.sp
                 )
             }
@@ -471,7 +471,7 @@ private fun LoginForm(
                     else PasswordVisualTransformation(),
                     trailing = {
                         Text(
-                            if (sshPasswordVisible) "Sembunyi" else "Lihat",
+                            if (sshPasswordVisible) "Tutup" else "Lihat",
                             fontWeight = FontWeight.Bold, fontSize = 12.sp,
                             modifier = Modifier
                                 .clickable { onToggleSshVisible() }
@@ -492,8 +492,8 @@ private fun LoginForm(
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NeoButton("SIMPAN", Modifier.weight(1f), fill = CardFill) { onSave() }
-            NeoButton("SAMBUNGKAN", Modifier.weight(1f)) { onConnect() }
+            NeoButton("Simpan", Modifier.weight(1f), fill = CardFill) { onSave() }
+            NeoButton("Sambungkan", Modifier.weight(1f)) { onConnect() }
         }
         Spacer(Modifier.height(10.dp))
         NeoButton("Isi dari QR", fill = CardFill) { onQr() }

@@ -166,7 +166,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(
                 "Batasi internet anak per perangkat: jadwal jam boleh internet " +
-                    "per hari, batas kecepatan, dan pause kapan saja. Perangkat " +
+                    "per hari, batas kecepatan, dan jeda kapan saja. Perangkat " +
                     "dikenali dari alamat MAC dan diikat ke satu pengguna.",
                 color = Muted, fontSize = 12.sp
             )
@@ -185,7 +185,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
             }
             if (tab == "user") {
-                NeoButton("Tambah Pengguna", fill = CardFill) { addUser = true }
+                NeoButton("+ Tambah Pengguna", fill = CardFill) { addUser = true }
                 Spacer(Modifier.height(12.dp))
                 val list = users
                 when {
@@ -231,7 +231,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SmallButton(if (pauseOpen) "Tutup Pause" else "Pause") {
+                                SmallButton(if (pauseOpen) "Tutup Jeda" else "Jeda") {
                                     pauseOpen = !pauseOpen
                                 }
                                 SmallButton("Lanjutkan") {
@@ -248,7 +248,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
                             }
                             if (pauseOpen) {
                                 Spacer(Modifier.height(8.dp))
-                                Text("Durasi pause", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Durasi jeda", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Spacer(Modifier.height(6.dp))
                                 KindChips(
                                     listOf(
@@ -261,7 +261,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
                                 ) { pauseDuration = it }
                                 Spacer(Modifier.height(8.dp))
                                 NeoButton(
-                                    "Pause Sekarang",
+                                    "Jeda Sekarang",
                                     fill = MikroRed, textColor = Color.White
                                 ) {
                                     scope.launch {
@@ -272,7 +272,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
                                                     pauseDuration.ifBlank { null }
                                                 )
                                             }
-                                            msg = "Internet ${e.name} di-pause" +
+                                            msg = "Internet ${e.name} dijeda" +
                                                 if (pauseDuration.isBlank()) " sampai dilanjutkan manual."
                                                 else " selama $pauseDuration."
                                             pauseOpen = false
@@ -288,7 +288,7 @@ fun KidControlScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                 }
             } else {
-                NeoButton("Tambah Perangkat", fill = CardFill) { addDevice = true }
+                NeoButton("+ Tambah Perangkat", fill = CardFill) { addDevice = true }
                 Spacer(Modifier.height(12.dp))
                 val list = devices
                 when {

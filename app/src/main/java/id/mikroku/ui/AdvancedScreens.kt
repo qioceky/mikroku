@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 private fun wirelessForm(existing: WirelessEntry): CrudFormSpec {
     return CrudFormSpec(
-        title = "Edit Wireless ${existing.name}",
+        title = "Ubah Wireless ${existing.name}",
         isEdit = true,
         fields = listOf(
             CrudField("ssid", "SSID", existing.ssid, required = true),
@@ -111,14 +111,14 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
                         )
                     }, onDone = changed)
                     Spacer(Modifier.height(8.dp))
-                    SmallButton("Edit SSID / Mode") { form = wirelessForm(e) }
+                    SmallButton("Ubah SSID / Mode") { form = wirelessForm(e) }
                 }
             }
         } else if (kind == "terhubung") {
             PollingCards(
                 manager = manager, resetKey = "wl-reg", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchWirelessClients(it) },
-                emptyText = "Belum ada perangkat yang terhubung.",
+                emptyText = "Tidak ada perangkat yang terhubung.",
                 itemKey = { it.id },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchWirelessClients(it) }
             ) { e, _ ->
@@ -150,7 +150,7 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
             PollingCards(
                 manager = manager, resetKey = "wl-sec", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchSecurityProfiles(it) },
-                emptyText = "Tidak ada profil keamanan.",
+                emptyText = "Belum ada profil keamanan.",
                 itemKey = { it.id },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchSecurityProfiles(it) }
             ) { e, changed ->
@@ -173,7 +173,7 @@ fun WirelessScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun securityProfileForm(existing: SecurityProfileEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Profil Keamanan" else "Tambah Profil Keamanan",
+        title = if (edit) "Ubah Profil Keamanan" else "Tambah Profil Keamanan",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Profil", existing?.name ?: "", required = true),
@@ -206,7 +206,7 @@ private fun securityProfileForm(existing: SecurityProfileEntry?): CrudFormSpec {
 private fun bridgeForm(existing: BridgeEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Bridge" else "Tambah Bridge",
+        title = if (edit) "Ubah Bridge" else "Tambah Bridge",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Bridge", existing?.name ?: "", required = true),
@@ -240,7 +240,7 @@ private fun bridgePortForm(existing: BridgePortEntry?): CrudFormSpec {
     fields += CrudField("pvid", "PVID", existing?.pvid ?: "", hint = "kosong = 1 (VLAN ID port)")
     fields += CrudField("comment", "Komentar", existing?.comment ?: "")
     return CrudFormSpec(
-        title = if (edit) "Edit Port Bridge" else "Tambah Port ke Bridge",
+        title = if (edit) "Ubah Port Bridge" else "Tambah Port ke Bridge",
         isEdit = edit,
         fields = fields,
         submit = { client, v ->
@@ -306,7 +306,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = changed)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = bridgeForm(e) }
+                        SmallButton("Ubah") { form = bridgeForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/interface/bridge", e.id) },
@@ -351,7 +351,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = changed)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = bridgePortForm(e) }
+                        SmallButton("Ubah") { form = bridgePortForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/interface/bridge/port", e.id) },
@@ -367,7 +367,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
                 manager = manager, resetKey = "br-host", tick = tick, onChanged = { tick++ },
                 fetch = { AdvancedRepo.fetchBridgeHosts(it) },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchBridgeHosts(it) },
-                emptyText = "Belum ada host bridge.",
+                emptyText = "Tidak ada host bridge.",
                 itemKey = { it.id }
             ) { e, _ ->
                 NeoCard {
@@ -391,7 +391,7 @@ fun BridgeScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun vlanForm(existing: VlanEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit VLAN" else "Tambah VLAN",
+        title = if (edit) "Ubah VLAN" else "Tambah VLAN",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama VLAN", existing?.name ?: "", required = true),
@@ -454,7 +454,7 @@ fun VlanScreen(manager: SessionManager, onBack: () -> Unit) {
                 }, onDone = changed)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = vlanForm(e) }
+                    SmallButton("Ubah") { form = vlanForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         manager.runNoRetry { CrudRepo.remove(it, "/interface/vlan", e.id) }
                     }, onDone = changed)
@@ -560,7 +560,7 @@ fun ConsoleScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun poolForm(existing: PoolEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit IP Pool" else "Tambah IP Pool",
+        title = if (edit) "Ubah IP Pool" else "Tambah IP Pool",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Pool", existing?.name ?: "", required = true),
@@ -611,7 +611,7 @@ fun PoolScreen(manager: SessionManager, onBack: () -> Unit) {
                 if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = poolForm(e) }
+                    SmallButton("Ubah") { form = poolForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         manager.runNoRetry { CrudRepo.remove(it, "/ip/pool", e.id) }
                     }, onDone = changed)
@@ -632,7 +632,7 @@ fun DhcpClientScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "dhcp-client", tick = tick, onChanged = { tick++ },
             fetch = { AdvancedRepo.fetchDhcpClients(it) },
-            emptyText = "Tidak ada DHCP client di router ini.",
+            emptyText = "Belum ada DHCP client.",
             itemKey = { it.id }
         ) { e, changed ->
             NeoCard {
@@ -682,7 +682,7 @@ fun DhcpClientScreen(manager: SessionManager, onBack: () -> Unit) {
 
 private fun serviceForm(existing: ServiceEntry): CrudFormSpec {
     return CrudFormSpec(
-        title = "Edit Service ${existing.name}",
+        title = "Ubah Service ${existing.name}",
         isEdit = true,
         fields = listOf(
             CrudField("port", "Port", existing.port, required = true),
@@ -742,7 +742,7 @@ fun ServiceScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                 }, onDone = changed)
                 Spacer(Modifier.height(8.dp))
-                SmallButton("Edit Port / Alamat") { form = serviceForm(e) }
+                SmallButton("Ubah Port / Alamat") { form = serviceForm(e) }
             }
         }
     }
@@ -760,7 +760,7 @@ fun NeighborScreen(manager: SessionManager, onBack: () -> Unit) {
             manager = manager, resetKey = "neighbor", tick = tick, onChanged = { tick++ },
             fetch = { AdvancedRepo.fetchNeighbors(it) },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchNeighbors(it) },
-            emptyText = "Belum ada neighbor terdeteksi.",
+            emptyText = "Tidak ada neighbor terdeteksi.",
             itemKey = { it.id.ifBlank { (it.address + it.macAddress).hashCode().toString() } }
         ) { e, _ ->
             NeoCard {
@@ -962,7 +962,7 @@ private fun SecurityProfileCard(
         if (e.comment.isNotBlank()) Text(e.comment, color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallButton("Edit") { onEdit() }
+            SmallButton("Ubah") { onEdit() }
             if (onDelete != null) {
                 ConfirmActionButton("Hapus", run = onDelete, onDone = onChanged)
             }

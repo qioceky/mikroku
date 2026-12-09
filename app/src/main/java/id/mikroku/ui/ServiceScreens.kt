@@ -174,7 +174,7 @@ private fun hotspotUserForm(
 ): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit User Hotspot" else "Tambah User Hotspot",
+        title = if (edit) "Ubah User Hotspot" else "Tambah User Hotspot",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Username", existing?.name ?: "", required = true),
@@ -232,7 +232,7 @@ fun HotspotScreen(manager: SessionManager, onBack: () -> Unit) {
             "server" -> PollingCards(
                 manager = manager, resetKey = "hs-server", tick = tick, onChanged = { tick++ },
                 fetch = { ServiceRepo.fetchHotspotServers(it) },
-                emptyText = "Tidak ada server hotspot.",
+                emptyText = "Belum ada server hotspot.",
                 itemKey = { it.id }
             ) { e, _ ->
                 NeoCard {
@@ -284,7 +284,7 @@ fun HotspotScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = hotspotUserForm(e, profileNames) }
+                        SmallButton("Ubah") { form = hotspotUserForm(e, profileNames) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runNoRetry { CrudRepo.remove(it, "/ip/hotspot/user", e.id) }
                         }, onDone = onChanged)
@@ -492,7 +492,7 @@ private fun VoucherSection(manager: SessionManager) {
 private fun pppSecretForm(existing: PppSecretEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit PPP Secret" else "Tambah PPP Secret",
+        title = if (edit) "Ubah PPP Secret" else "Tambah PPP Secret",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Username", existing?.name ?: "", required = true),
@@ -566,7 +566,7 @@ fun PppScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = pppSecretForm(e) }
+                        SmallButton("Ubah") { form = pppSecretForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runNoRetry { CrudRepo.remove(it, "/ppp/secret", e.id) }
                         }, onDone = onChanged)
@@ -613,7 +613,7 @@ fun PppScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun simpleQueueForm(existing: SimpleQueueEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Simple Queue" else "Tambah Simple Queue",
+        title = if (edit) "Ubah Simple Queue" else "Tambah Simple Queue",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama", existing?.name ?: "", required = true),
@@ -724,7 +724,7 @@ fun QueueScreen(manager: SessionManager, onBack: () -> Unit) {
                         }, onDone = onChanged)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SmallButton("Edit") { form = simpleQueueForm(e) }
+                            SmallButton("Ubah") { form = simpleQueueForm(e) }
                             ConfirmActionButton("Hapus", run = {
                                 manager.runNoRetry { CrudRepo.remove(it, "/queue/simple", e.id) }
                             }, onDone = onChanged)
@@ -794,7 +794,7 @@ fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
     }
 
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        SectionHeader("Tools", onBack) { }
+        SectionHeader("Alat", onBack) { }
         Spacer(Modifier.height(10.dp))
         Text(
             "Ping dan traceroute dijalankan DARI router — berguna untuk cek jangkauan dari sisi router. " +
@@ -958,7 +958,7 @@ fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
             Text(
                 "Deteksi otomatis RouterOS: tiap interface dilabeli internet / wan / " +
                     "lan / no-link. Statusnya tampil sebagai kartu di Dashboard. " +
-                    "Matikan bila router ini tidak perlu deteksi (mis. semua interface " +
+                    "Nonaktifkan bila router ini tidak perlu deteksi (mis. semua interface " +
                     "sengaja diatur manual).",
                 color = Muted, fontSize = 12.sp
             )
@@ -972,7 +972,7 @@ fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             NeoButton(
-                if (diBusy) "Memproses…" else if (info.enabled) "Matikan Internet Detect" else "Aktifkan Internet Detect",
+                if (diBusy) "Memproses…" else if (info.enabled) "Nonaktifkan Internet Detect" else "Aktifkan Internet Detect",
                 fill = CardFill,
                 enabled = !diBusy
             ) {
@@ -1040,7 +1040,7 @@ fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
         NeoButton(
             when {
                 sslBusy -> "Mengembalikan…"
-                sslResetConfirm -> "Yakin? Ketuk Sekali Lagi untuk Reset"
+                sslResetConfirm -> "Yakin? Ketuk sekali lagi untuk reset"
                 else -> "Kembalikan API-SSL ke Default"
             },
             fill = if (sslResetConfirm) MikroRed else CardFill,

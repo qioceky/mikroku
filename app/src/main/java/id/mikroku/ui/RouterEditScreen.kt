@@ -114,7 +114,7 @@ fun RouterEditScreen(
         Spacer(Modifier.height(14.dp))
 
         Field("Nama router", name) { name = it }
-        Field("Alamat IP / host", host) { host = it }
+        Field("Alamat router", host) { host = it }
         Text("Metode koneksi", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
         Spacer(Modifier.height(6.dp))
         KindChips(
@@ -148,16 +148,16 @@ fun RouterEditScreen(
             NeoCard(fill = MikroBlue) {
                 Text(
                     "Mode WinBox (8291): login terenkripsi EC-SRP5, tanpa perlu mengaktifkan service API " +
-                        "di router. Layar yang tersedia saat ini: dashboard, interface, alamat IP.",
+                        "di router. Hampir semua layar tersedia termasuk ubah/tambah/hapus; yang belum lewat WinBox: hotspot, PPP, mangle, pool, queue, scheduler, script.",
                     fontSize = 12.sp
                 )
             }
             Spacer(Modifier.height(10.dp))
         }
         Field("Port", portText) { portText = it.filter { c -> c.isDigit() } }
-        Field("Username API", username) { username = it }
+        Field("User router", username) { username = it }
         Column {
-            Text("Password", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+            Text("Password router", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },

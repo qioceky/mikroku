@@ -272,7 +272,7 @@ private fun DashboardTab(manager: SessionManager, profile: RouterProfile) {
                     val usedPct = if (d.freeMemory != null && d.totalMemory != null && d.totalMemory > 0)
                         (100 - d.freeMemory * 100 / d.totalMemory).toInt() else null
                     StatCard(
-                        "RAM Terpakai",
+                        "RAM TERPAKAI",
                         usedPct?.let { "$it%" } ?: "-",
                         Modifier.weight(1f), usedPct
                     )

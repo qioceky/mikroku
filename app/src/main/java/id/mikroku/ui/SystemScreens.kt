@@ -129,9 +129,9 @@ private fun IdentitySection(manager: SessionManager, tick: Int) {
                 Text("Uptime ${d.uptime} • jam ${d.clockTime} ${d.clockDate}", color = Muted, fontSize = 12.sp)
             }
             Spacer(Modifier.height(10.dp))
-            NeoButton("Edit Identitas", fill = CardFill) {
+            NeoButton("Ubah Identitas", fill = CardFill) {
                 form = CrudFormSpec(
-                    title = "Edit Identitas",
+                    title = "Ubah Identitas",
                     isEdit = true,
                     fields = listOf(
                         CrudField("name", "Nama Router (identity)", d.identity, required = true)
@@ -155,9 +155,9 @@ private fun IdentitySection(manager: SessionManager, tick: Int) {
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                NeoButton("Edit Zona Waktu", fill = CardFill) {
+                NeoButton("Ubah Zona Waktu", fill = CardFill) {
                     form = CrudFormSpec(
-                        title = "Edit Zona Waktu",
+                        title = "Ubah Zona Waktu",
                         isEdit = true,
                         fields = listOf(
                             CrudField("time-zone-name", "Zona Waktu", c.timeZoneName, required = true,
@@ -185,9 +185,9 @@ private fun IdentitySection(manager: SessionManager, tick: Int) {
                     if (meta.isNotBlank()) Text(meta, color = Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(10.dp))
-                NeoButton("Edit NTP", fill = CardFill) {
+                NeoButton("Ubah NTP", fill = CardFill) {
                     form = CrudFormSpec(
-                        title = "Edit NTP Client",
+                        title = "Ubah NTP Client",
                         isEdit = true,
                         fields = listOf(
                             CrudField("enabled", "NTP Aktif", if (n.enabled) "yes" else "no",
@@ -214,7 +214,7 @@ private fun IdentitySection(manager: SessionManager, tick: Int) {
 private fun routerUserForm(existing: RouterUserEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit User RouterOS" else "Tambah User RouterOS",
+        title = if (edit) "Ubah User RouterOS" else "Tambah User RouterOS",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Username", existing?.name ?: "", required = true),
@@ -258,7 +258,7 @@ private fun UsersSection(manager: SessionManager, tick: Int, onChanged: () -> Un
             manager = manager, resetKey = "sys-user", tick = tick, onChanged = onChanged,
             fetch = { SystemRepo.fetchUsers(it) },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchUsers(it) },
-            emptyText = "Tidak ada user.",
+            emptyText = "Belum ada user.",
             itemKey = { it.id }
         ) { e, changed ->
             NeoCard {
@@ -287,7 +287,7 @@ private fun UsersSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                 }, onDone = changed)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = routerUserForm(e) }
+                    SmallButton("Ubah") { form = routerUserForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         if (manager.connectionProfile().username == e.name) {
                             throw ApiException(
@@ -314,7 +314,7 @@ private fun groupForm(existing: id.mikroku.data.UserGroupEntry?): CrudFormSpec {
         "romon", "dude", "tikapp"
     )
     return CrudFormSpec(
-        title = if (edit) "Edit Grup User" else "Tambah Grup User",
+        title = if (edit) "Ubah Grup User" else "Tambah Grup User",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Grup", existing?.name ?: "", required = true),
@@ -352,7 +352,7 @@ private fun GroupsSection(manager: SessionManager, tick: Int) {
             manager = manager, resetKey = "sys-grup", tick = tick, onChanged = {},
             fetch = { SystemRepo.fetchGroups(it) },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchUserGroups(it) },
-            emptyText = "Tidak ada grup user.",
+            emptyText = "Belum ada grup user.",
             itemKey = { it.id }
         ) { e, _ ->
             NeoCard {
@@ -366,7 +366,7 @@ private fun GroupsSection(manager: SessionManager, tick: Int) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = groupForm(e) }
+                    SmallButton("Ubah") { form = groupForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         if (e.name == "read" || e.name == "write" || e.name == "full") {
                             throw ApiException("Grup bawaan \"${e.name}\" tidak bisa dihapus.")
@@ -396,7 +396,7 @@ private fun GroupsSection(manager: SessionManager, tick: Int) {
 private fun schedulerForm(existing: SchedulerEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Scheduler" else "Tambah Scheduler",
+        title = if (edit) "Ubah Scheduler" else "Tambah Scheduler",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama", existing?.name ?: "", required = true),
@@ -474,7 +474,7 @@ private fun SchedulerSection(manager: SessionManager, tick: Int, onChanged: () -
                     ConfirmActionButton("Jalankan", run = {
                         manager.runNoRetry { SystemRepo.runScheduler(it, e.id) }
                     }, onDone = changed)
-                    SmallButton("Edit") { form = schedulerForm(e) }
+                    SmallButton("Ubah") { form = schedulerForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         manager.runNoRetry { CrudRepo.remove(it, "/system/scheduler", e.id) }
                     }, onDone = changed)
@@ -487,7 +487,7 @@ private fun SchedulerSection(manager: SessionManager, tick: Int, onChanged: () -
 private fun scriptForm(existing: ScriptEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Script" else "Tambah Script",
+        title = if (edit) "Ubah Script" else "Tambah Script",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama", existing?.name ?: "", required = true),
@@ -567,7 +567,7 @@ private fun ScriptsSection(manager: SessionManager, tick: Int, onChanged: () -> 
                 }, onDone = changed)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = scriptForm(e) }
+                    SmallButton("Ubah") { form = scriptForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         manager.runNoRetry { CrudRepo.remove(it, "/system/script", e.id) }
                     }, onDone = changed)
@@ -783,7 +783,7 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
         PollingCards(
             manager = manager, resetKey = "sys-file", tick = tick, onChanged = onChanged,
             fetch = { SystemRepo.fetchFiles(it) },
-            emptyText = "Tidak ada file.",
+            emptyText = "Belum ada file.",
             itemKey = { it.id }
         ) { e, changed ->
             NeoCard {
@@ -1198,7 +1198,7 @@ private fun AutoBackupCard(manager: SessionManager) {
         }
         Spacer(Modifier.height(12.dp))
         if (enabled) {
-            NeoButton("Matikan Jadwal", fill = CardFill) { apply(false) }
+            NeoButton("Nonaktifkan Jadwal", fill = CardFill) { apply(false) }
         } else {
             NeoButton(
                 "Aktifkan Jadwal",

@@ -104,7 +104,7 @@ object SusRepo {
                         severity = SusSeverity.TINGGI,
                         title = "SOCKS proxy AKTIF",
                         detail = "Router dibajak umumnya menyalakan SOCKS untuk " +
-                            "dijadikan proxy pihak lain. Matikan dari Konsol API " +
+                            "dijadikan proxy pihak lain. Nonaktifkan dari Konsol API " +
                             "(/ip/socks set enabled=no) bila kamu tidak memakainya."
                     )
                 }
@@ -171,7 +171,7 @@ object SusRepo {
                         title = "DNS menerima request dari luar (open resolver)",
                         detail = "allow-remote-requests aktif — router bisa " +
                             "disalahgunakan untuk serangan amplifikasi DNS. " +
-                            "Matikan bila klienmu tidak memakai DNS router ini.",
+                            "Nonaktifkan bila klienmu tidak memakai DNS router ini.",
                         action = SusAction.MATIKAN_DNS_REMOTE
                     )
                 }

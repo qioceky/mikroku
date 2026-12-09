@@ -49,8 +49,8 @@ private data class MenuItem(val key: String, val icon: String, val title: String
 
 /** Menu fitur dikelompokkan per kategori; ikon Font Awesome. */
 private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
-    "Setup" to listOf(
-        MenuItem("quickset", Fa.BOLT, "QuickSet", "Setup cepat AP rumahan: WiFi, DHCP, NAT")
+    "Penyiapan" to listOf(
+        MenuItem("quickset", Fa.BOLT, "QuickSet", "Penyiapan cepat AP rumahan: WiFi, DHCP, NAT")
     ),
     "Jaringan" to listOf(
         MenuItem("ip", Fa.GLOBE, "Alamat IP", "IP yang terpasang di tiap interface"),
@@ -59,23 +59,23 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("dhcp-network", Fa.NETWORK_WIRED, "Network DHCP", "Gateway + DNS yang dibagikan ke klien DHCP"),
         MenuItem("dhcp-client", Fa.CLOUD_DOWN, "DHCP Client", "IP dari ISP, gateway, dan statusnya"),
         MenuItem("pool", Fa.DATABASE, "IP Pool", "Kumpulan alamat untuk DHCP/hotspot/PPP"),
-        MenuItem("dns", Fa.BOOK, "DNS", "Server DNS, entri static, dan cache"),
+        MenuItem("dns", Fa.BOOK, "DNS", "Server DNS, entri statis, dan cache"),
         MenuItem("route", Fa.ROUTE, "Routing", "Tabel rute router"),
         MenuItem("arp", Fa.ARROWS_LR, "Tabel ARP", "Pasangan IP ↔ MAC di jaringan lokal"),
         MenuItem("neighbor", Fa.EYE, "Neighbors", "Perangkat MikroTik lain yang terdeteksi")
     ),
     "Keamanan" to listOf(
-        MenuItem("firewall", Fa.SHIELD, "Firewall", "Filter, NAT, mangle — lihat + ubah"),
-        MenuItem("portforward", Fa.RIGHT_LEFT, "Port Forwarding", "Teruskan port publik ke perangkat LAN (wizard)"),
+        MenuItem("firewall", Fa.SHIELD, "Firewall", "Filter + NAT — lihat + ubah"),
+        MenuItem("portforward", Fa.RIGHT_LEFT, "Port Forwarding", "Teruskan port publik ke perangkat LAN (pandu)"),
         MenuItem("addrlist", Fa.ADDRESS_BOOK, "Address List", "Daftar alamat untuk firewall"),
-        MenuItem("koneksi", Fa.DIAGRAM, "Koneksi Aktif", "Tracking koneksi yang sedang lewat"),
+        MenuItem("koneksi", Fa.DIAGRAM, "Koneksi Aktif", "Koneksi yang sedang lewat router"),
         MenuItem("service", Fa.BELL, "IP Service", "Service router: api, winbox, www, ssh"),
-        MenuItem("serviceport", Fa.ETHERNET, "Service Port", "Helper NAT per protokol: ftp, sip, pptp, dll"),
+        MenuItem("serviceport", Fa.ETHERNET, "Service Port", "Pembantu NAT per protokol: ftp, sip, pptp, dll"),
         MenuItem("sus", Fa.BUG, "SUS — Cek Kompromi", "Pindai indikasi router terkompromi (heuristik)")
     ),
     "Layanan" to listOf(
         MenuItem("hotspot", Fa.WIFI, "Hotspot", "Server, user, voucher, dan sesi aktif"),
-        MenuItem("kidcontrol", Fa.CHILD, "Kid Control", "Jadwal internet anak, pause, batas kecepatan"),
+        MenuItem("kidcontrol", Fa.CHILD, "Kid Control", "Jadwal internet anak, jeda, batas kecepatan"),
         MenuItem("pppoe", Fa.PLUG, "PPPoE", "Secret PPP + sesi aktif"),
         MenuItem("queue", Fa.LIST_OL, "Queue", "Simple queue + queue tree"),
         MenuItem("queuetype", Fa.LAYER_GROUP, "Tipe Antrean", "Jenis antrean: sfq, pcq, pfifo, red"),
@@ -86,7 +86,7 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
     "Sistem & Alat" to listOf(
         MenuItem("sistem", Fa.GEAR, "Sistem", "User, scheduler, script, log, file, backup"),
         MenuItem("logging", Fa.FILE_LINES, "Logging", "Action + rule pencatatan log router"),
-        MenuItem("tools", Fa.WRENCH, "Tools", "Ping, traceroute, bandwidth test, WoL"),
+        MenuItem("tools", Fa.WRENCH, "Alat", "Ping, traceroute, bandwidth test, WoL"),
         MenuItem("konsol", Fa.TERMINAL, "Konsol API", "Jalankan perintah API mentah")
     )
 )
@@ -303,7 +303,7 @@ fun StateTags(vararg tags: Pair<String, Boolean>) {
 private fun ipAddressForm(existing: IpAddressEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Alamat IP" else "Tambah Alamat IP",
+        title = if (edit) "Ubah Alamat IP" else "Tambah Alamat IP",
         isEdit = edit,
         fields = listOf(
             CrudField("address", "Alamat IP + prefix", existing?.address ?: "",
@@ -344,7 +344,7 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "ip", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchIpAddresses(it) },
-            emptyText = "Tidak ada alamat IP terpasang.",
+            emptyText = "Belum ada alamat IP.",
             itemKey = { it.id },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchIpAddresses(it) }
         ) { e, onChanged ->
@@ -371,7 +371,7 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = ipAddressForm(e) }
+                        SmallButton("Ubah") { form = ipAddressForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/ip/address", e.id) },
@@ -388,7 +388,7 @@ private fun IpAddressScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun dhcpServerForm(existing: id.mikroku.data.DhcpServerEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Server DHCP" else "Tambah Server DHCP",
+        title = if (edit) "Ubah Server DHCP" else "Tambah Server DHCP",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Server", existing?.name ?: "", required = true),
@@ -431,7 +431,7 @@ private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "dhcp-srv", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchDhcpServers(it) },
-            emptyText = "Tidak ada server DHCP.",
+            emptyText = "Belum ada server DHCP.",
             itemKey = { it.id },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpServers(it) }
         ) { e, onChanged ->
@@ -459,7 +459,7 @@ private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = dhcpServerForm(e) }
+                        SmallButton("Ubah") { form = dhcpServerForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/ip/dhcp-server", e.id) },
@@ -477,7 +477,7 @@ private fun DhcpServerScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun dhcpNetworkForm(existing: id.mikroku.data.DhcpNetworkEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Network DHCP" else "Tambah Network DHCP",
+        title = if (edit) "Ubah Network DHCP" else "Tambah Network DHCP",
         isEdit = edit,
         fields = listOf(
             CrudField("address", "Network", existing?.address ?: "", required = true,
@@ -521,7 +521,7 @@ private fun DhcpNetworkScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "dhcp-net", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchDhcpNetworks(it) },
-            emptyText = "Tidak ada network DHCP.",
+            emptyText = "Belum ada network DHCP.",
             itemKey = { it.id },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpNetworks(it) }
         ) { e, onChanged ->
@@ -547,7 +547,7 @@ private fun DhcpNetworkScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = dhcpNetworkForm(e) }
+                        SmallButton("Ubah") { form = dhcpNetworkForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/ip/dhcp-server/network", e.id) },
@@ -565,7 +565,7 @@ private fun DhcpNetworkScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun queueTypeForm(existing: id.mikroku.data.QueueTypeEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Tipe Antrean" else "Tambah Tipe Antrean",
+        title = if (edit) "Ubah Tipe Antrean" else "Tambah Tipe Antrean",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Tipe", existing?.name ?: "", required = true),
@@ -605,7 +605,7 @@ private fun QueueTypeScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "qtype", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchQueueTypes(it) },
-            emptyText = "Tidak ada tipe antrean.",
+            emptyText = "Belum ada tipe antrean.",
             itemKey = { it.id },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchQueueTypes(it) }
         ) { e, onChanged ->
@@ -617,7 +617,7 @@ private fun QueueTypeScreen(manager: SessionManager, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = queueTypeForm(e) }
+                    SmallButton("Ubah") { form = queueTypeForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         manager.runWrite(
                             api = { CrudRepo.remove(it, "/queue/type", e.id) },
@@ -634,11 +634,11 @@ private fun QueueTypeScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun servicePortForm(existing: id.mikroku.data.ServicePortEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Service Port" else "Tambah Service Port",
+        title = if (edit) "Ubah Service Port" else "Tambah Service Port",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Service", existing?.name ?: "", required = true),
-            CrudField("ports", "Ports", existing?.ports ?: "",
+            CrudField("ports", "Daftar Port", existing?.ports ?: "",
                 hint = "mis. 21 atau 8000-9000, pisah koma")
         ),
         submit = { client, v ->
@@ -696,7 +696,7 @@ private fun ServicePortScreen(manager: SessionManager, onBack: () -> Unit) {
                 }, onDone = onChanged)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Edit") { form = servicePortForm(e) }
+                    SmallButton("Ubah") { form = servicePortForm(e) }
                     ConfirmActionButton("Hapus", run = {
                         manager.runWrite(
                             api = { CrudRepo.remove(it, "/ip/firewall/service-port", e.id) },
@@ -713,7 +713,7 @@ private fun ServicePortScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun loggingActionForm(existing: id.mikroku.data.LoggingActionEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Logging Action" else "Tambah Logging Action",
+        title = if (edit) "Ubah Logging Action" else "Tambah Logging Action",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Action", existing?.name ?: "", required = true),
@@ -739,7 +739,7 @@ private fun loggingActionForm(existing: id.mikroku.data.LoggingActionEntry?): Cr
 private fun loggingRuleForm(existing: id.mikroku.data.LoggingRuleEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Logging Rule" else "Tambah Logging Rule",
+        title = if (edit) "Ubah Logging Rule" else "Tambah Logging Rule",
         isEdit = edit,
         fields = listOf(
             CrudField("topics", "Topics", existing?.topics ?: "", required = true,
@@ -788,7 +788,7 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
             PollingCards(
                 manager = manager, resetKey = "logaction", tick = tick, onChanged = { tick++ },
                 fetch = { SystemRepo.fetchLoggingActions(it) },
-                emptyText = "Tidak ada logging action.",
+                emptyText = "Belum ada logging action.",
                 itemKey = { it.id },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchLoggingActions(it) }
             ) { e, onChanged ->
@@ -800,7 +800,7 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = loggingActionForm(e) }
+                        SmallButton("Ubah") { form = loggingActionForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/system/logging/action", e.id) },
@@ -816,7 +816,7 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
             PollingCards(
                 manager = manager, resetKey = "logrule", tick = tick, onChanged = { tick++ },
                 fetch = { SystemRepo.fetchLoggingRules(it) },
-                emptyText = "Tidak ada logging rule.",
+                emptyText = "Belum ada logging rule.",
                 itemKey = { it.id },
                 fetchWinbox = { id.mikroku.data.WinboxRepos.fetchLoggingRules(it) }
             ) { e, onChanged ->
@@ -842,7 +842,7 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = loggingRuleForm(e) }
+                        SmallButton("Ubah") { form = loggingRuleForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/system/logging", e.id) },
@@ -860,13 +860,13 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun dhcpLeaseForm(existing: id.mikroku.data.DhcpLeaseEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Lease DHCP" else "Tambah Lease DHCP",
+        title = if (edit) "Ubah Lease DHCP" else "Tambah Lease DHCP",
         isEdit = edit,
         fields = listOf(
             CrudField("address", "Alamat IP", existing?.address ?: "", required = true),
             CrudField("mac-address", "MAC Address", existing?.macAddress ?: "", required = true,
                 hint = "mis. AA:BB:CC:DD:EE:FF"),
-            CrudField("host-name", "Host Name", existing?.hostName ?: ""),
+            CrudField("host-name", "Nama Host", existing?.hostName ?: ""),
             CrudField("comment", "Komentar", existing?.comment ?: "")
         ),
         submit = { client, v ->
@@ -901,7 +901,7 @@ private fun DhcpLeaseScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "lease", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchDhcpLeases(it) },
-            emptyText = "Belum ada lease aktif.",
+            emptyText = "Tidak ada lease aktif.",
             itemKey = { it.id },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchDhcpLeases(it) }
         ) { e, onChanged ->
@@ -951,7 +951,7 @@ private fun DhcpLeaseScreen(manager: SessionManager, onBack: () -> Unit) {
                             )
                         }, onDone = onChanged)
                     } else {
-                        SmallButton("Edit") { form = dhcpLeaseForm(e) }
+                        SmallButton("Ubah") { form = dhcpLeaseForm(e) }
                     }
                     ConfirmActionButton("Hapus", run = {
                         manager.runWrite(
@@ -969,7 +969,7 @@ private fun DhcpLeaseScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun routeForm(existing: id.mikroku.data.RouteEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Rute" else "Tambah Rute Statis",
+        title = if (edit) "Ubah Rute" else "Tambah Rute Statis",
         isEdit = edit,
         fields = listOf(
             CrudField("dst-address", "Jaringan tujuan", existing?.dstAddress ?: "",
@@ -1043,7 +1043,7 @@ private fun RouteScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = routeForm(e) }
+                        SmallButton("Ubah") { form = routeForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/ip/route", e.id) },
@@ -1060,10 +1060,10 @@ private fun RouteScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun addressListForm(existing: id.mikroku.data.AddressListEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Address List" else "Tambah Address List",
+        title = if (edit) "Ubah Address List" else "Tambah Address List",
         isEdit = edit,
         fields = listOf(
-            CrudField("list", "Nama list", existing?.list ?: "",
+            CrudField("list", "Nama List", existing?.list ?: "",
                 hint = "mis. blokir, lokal, vpn", required = true),
             CrudField("address", "Alamat IP / jaringan", existing?.address ?: "",
                 hint = "mis. 192.168.88.10 atau 10.0.0.0/8", required = true),
@@ -1120,7 +1120,7 @@ private fun AddressListScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = addressListForm(e) }
+                        SmallButton("Ubah") { form = addressListForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/ip/firewall/address-list", e.id) },
@@ -1168,7 +1168,7 @@ private fun ConnectionsScreen(manager: SessionManager, onBack: () -> Unit) {
         SectionHeader("Koneksi Aktif", onBack) { tick++ }
         Spacer(Modifier.height(10.dp))
         Text(
-            "Tabel tracking firewall — koneksi yang sedang lewat router (maks 500 entri pertama).",
+            "Koneksi yang sedang lewat router (maks 500 entri pertama).",
             color = Muted, fontSize = 12.sp
         )
         Spacer(Modifier.height(8.dp))
@@ -1227,7 +1227,7 @@ private fun ConnectionsScreen(manager: SessionManager, onBack: () -> Unit) {
 private fun arpForm(existing: id.mikroku.data.ArpEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit Entri ARP" else "Tambah Entri ARP",
+        title = if (edit) "Ubah Entri ARP" else "Tambah Entri ARP",
         isEdit = edit,
         fields = listOf(
             CrudField("address", "Alamat IP", existing?.address ?: "", required = true),
@@ -1295,7 +1295,7 @@ private fun ArpScreen(manager: SessionManager, onBack: () -> Unit) {
                     }, onDone = onChanged)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Edit") { form = arpForm(e) }
+                        SmallButton("Ubah") { form = arpForm(e) }
                         ConfirmActionButton("Hapus", run = {
                             manager.runWrite(
                                 api = { CrudRepo.remove(it, "/ip/arp", e.id) },
@@ -1332,7 +1332,7 @@ fun SmallButton(
 private fun dnsStaticForm(existing: id.mikroku.data.DnsStaticEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Edit DNS Static" else "Tambah DNS Static",
+        title = if (edit) "Ubah DNS Static" else "Tambah DNS Static",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Host", existing?.name ?: "", required = true,
@@ -1358,14 +1358,14 @@ private fun dnsStaticForm(existing: id.mikroku.data.DnsStaticEntry?): CrudFormSp
 
 private fun dnsSettingsForm(d: DnsInfo): CrudFormSpec {
     return CrudFormSpec(
-        title = "Edit Pengaturan DNS",
+        title = "Ubah Pengaturan DNS",
         isEdit = true,
         fields = listOf(
-            CrudField("allow-remote-requests", "Terima Request DNS", if (d.allowRemoteRequests) "yes" else "no",
+            CrudField("allow-remote-requests", "Terima Permintaan DNS", if (d.allowRemoteRequests) "yes" else "no",
                 options = listOf("yes", "no")),
-            CrudField("cache-size", "Cache Size (KiB)", d.cacheSize,
+            CrudField("cache-size", "Ukuran Cache (KiB)", d.cacheSize,
                 hint = "mis. 2048"),
-            CrudField("cache-max-ttl", "Cache Max TTL", "",
+            CrudField("cache-max-ttl", "TTL Maks Cache", "",
                 hint = "mis. 1w atau 86400 — kosong = tidak diubah")
         ),
         submit = { client, v ->
@@ -1454,17 +1454,17 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        SmallButton("Edit Pengaturan") { form = dnsSettingsForm(d) }
+                        SmallButton("Ubah Pengaturan") { form = dnsSettingsForm(d) }
                     }
                 }
                 item {
                     Text("DNS Static (${d.staticEntries.size})", fontWeight = FontWeight.Black, fontSize = 14.sp)
                 }
                 item {
-                    NeoButton("+ Tambah DNS Static", fill = CardFill) { form = dnsStaticForm(null) }
+                    NeoButton("+ Tambah Entri Statis", fill = CardFill) { form = dnsStaticForm(null) }
                 }
                 if (d.staticEntries.isEmpty()) {
-                    item { Text("Tidak ada entri DNS static.", color = Muted) }
+                    item { Text("Belum ada entri DNS statis.", color = Muted) }
                 } else {
                     items(d.staticEntries, key = { it.id }) { e ->
                         NeoCard {
@@ -1492,7 +1492,7 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
                             }, onDone = { tick++ })
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SmallButton("Edit") { form = dnsStaticForm(e) }
+                                SmallButton("Ubah") { form = dnsStaticForm(e) }
                                 ConfirmActionButton("Hapus", run = {
                                     manager.runWrite(
                                         api = { CrudRepo.remove(it, "/ip/dns/static", e.id) },
@@ -1544,7 +1544,7 @@ private fun firewallForm(kind: String, existing: FirewallRule?): CrudFormSpec {
     val path = "/ip/firewall/$kind"
     val kindLabel = kind.replaceFirstChar { it.uppercase() }
     return CrudFormSpec(
-        title = if (edit) "Edit Rule $kindLabel" else "Tambah Rule $kindLabel",
+        title = if (edit) "Ubah Rule $kindLabel" else "Tambah Rule $kindLabel",
         isEdit = edit,
         fields = fields,
         submit = { client, v ->
@@ -1643,7 +1643,7 @@ private fun FirewallScreen(manager: SessionManager, onBack: () -> Unit) {
                 if (error != null) "Gagal memuat data." else "Memuat…",
                 fontWeight = FontWeight.Bold
             )
-            list.isEmpty() -> Text("Tidak ada rule $kind.", color = Muted)
+            list.isEmpty() -> Text("Belum ada rule $kind.", color = Muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list, key = { it.id.ifBlank { it.hashCode().toString() } }) { rule ->
                     NeoCard {
@@ -1715,7 +1715,7 @@ private fun FirewallScreen(manager: SessionManager, onBack: () -> Unit) {
                         if (!rule.dynamic && rule.id.isNotBlank()) {
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SmallButton("Edit") { form = firewallForm(kind, rule) }
+                                SmallButton("Ubah") { form = firewallForm(kind, rule) }
                                 ConfirmActionButton("Hapus", run = {
                                     manager.runWrite(
                                         api = { CrudRepo.remove(it, "/ip/firewall/$kind", rule.id) },
@@ -1816,7 +1816,7 @@ fun PortForwardScreen(manager: SessionManager, onBack: () -> Unit) {
             Text(
                 "Teruskan port dari sisi publik router ke satu perangkat di LAN " +
                     "(mis. port 8080 publik → web server 192.168.88.10 port 80). " +
-                    "Wizard ini menulis rule dst-nat biasa di Firewall → NAT dengan " +
+                    "Pandu ini menulis rule dst-nat biasa di Firewall → NAT dengan " +
                     "komentar penanda MikroKu-PF; rule NAT manualmu tidak tampil di sini.",
                 color = Muted, fontSize = 12.sp
             )
@@ -1897,7 +1897,7 @@ fun PortForwardScreen(manager: SessionManager, onBack: () -> Unit) {
             when {
                 list == null -> Text("Memuat…", fontWeight = FontWeight.Bold)
                 list.isEmpty() -> Text(
-                    "Belum ada port forwarding dari wizard ini.",
+                    "Belum ada port forwarding dari pandu ini.",
                     color = Muted, fontSize = 12.sp
                 )
                 else -> for (e in list) {

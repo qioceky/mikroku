@@ -130,7 +130,7 @@ fun SusScreen(manager: SessionManager, onBack: () -> Unit) {
                                 } else {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ConfirmActionButton(
-                                            if (f.action == SusAction.MATIKAN_DNS_REMOTE) "Matikan" else "Nonaktifkan",
+                                            "Nonaktifkan",
                                             run = {
                                                 manager.runNoRetry { SusRepo.applyAction(it, f) }
                                             },
