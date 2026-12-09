@@ -49,10 +49,28 @@ object SftpRepo {
         }
     }
 
+    /** Koneksi SFTP aktif (+ terowongan SSH ke VPS bila profil remote). */
+    private class SftpConn(
+        val ssh: SSHClient,
+        private val tunnel: SshTunnelHandle?
+    ) : AutoCloseable {
+        override fun close() {
+            try { ssh.disconnect() } catch (_: Exception) {}
+            tunnel?.close()
+        }
+    }
+
     private fun connect(
         profile: RouterProfile,
-        onFingerprintLearned: (String) -> Unit = {}
-    ): SSHClient {
+        onFingerprintLearned: (String) -> Unit = {},
+        onTunnelFingerprintLearned: (String) -> Unit = {}
+    ): SftpConn {
+        // Profil Remote via SSH: SFTP ke router juga lewat terowongan VPS
+        // (forward ke port 22 router), karena alamat router hanya
+        // terjangkau dari sisi VPS.
+        val tunnel = if (profile.viaSshTunnel) {
+            SshTunnel.open(profile, remotePort = SSH_PORT, onFingerprintLearned = onTunnelFingerprintLearned)
+        } else null
         val ssh = SSHClient()
         ssh.connectTimeout = 12_000
         ssh.timeout = 30_000
@@ -81,14 +99,19 @@ object SftpRepo {
                 emptyList()
         })
         try {
-            ssh.connect(profile.host.substringBefore(":"), SSH_PORT)
+            if (tunnel != null) {
+                ssh.connect("127.0.0.1", tunnel.localPort)
+            } else {
+                ssh.connect(profile.host.substringBefore(":"), SSH_PORT)
+            }
             ssh.authPassword(profile.username, profile.password)
         } catch (e: Exception) {
             try { ssh.disconnect() } catch (_: Exception) {}
+            tunnel?.close()
             mismatchMessage?.let { throw ApiException(it) }
             throw e
         }
-        return ssh
+        return SftpConn(ssh, tunnel)
     }
 
     /**
@@ -100,12 +123,13 @@ object SftpRepo {
         remoteName: String,
         out: OutputStream,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
-        onFingerprintLearned: (String) -> Unit = {}
+        onFingerprintLearned: (String) -> Unit = {},
+        onTunnelFingerprintLearned: (String) -> Unit = {}
     ) {
         withContext(Dispatchers.IO) {
-            val ssh = connect(profile, onFingerprintLearned)
+            val conn = connect(profile, onFingerprintLearned, onTunnelFingerprintLearned)
             try {
-                ssh.newSFTPClient().use { sftp ->
+                conn.ssh.newSFTPClient().use { sftp ->
                     val total = try { sftp.lstat(remoteName).size } catch (_: Exception) { -1L }
                     if (total > MAX_DOWNLOAD_BYTES) {
                         throw ApiException(
@@ -133,7 +157,7 @@ object SftpRepo {
                     }
                 }
             } finally {
-                ssh.disconnect()
+                conn.close()
             }
         }
     }
@@ -143,12 +167,13 @@ object SftpRepo {
         profile: RouterProfile,
         input: InputStream,
         remoteName: String,
-        onFingerprintLearned: (String) -> Unit = {}
+        onFingerprintLearned: (String) -> Unit = {},
+        onTunnelFingerprintLearned: (String) -> Unit = {}
     ) {
         withContext(Dispatchers.IO) {
-            val ssh = connect(profile, onFingerprintLearned)
+            val conn = connect(profile, onFingerprintLearned, onTunnelFingerprintLearned)
             try {
-                ssh.newSFTPClient().use { sftp ->
+                conn.ssh.newSFTPClient().use { sftp ->
                     val remote = sftp.open(
                         remoteName,
                         EnumSet.of(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)
@@ -167,7 +192,7 @@ object SftpRepo {
                     }
                 }
             } finally {
-                ssh.disconnect()
+                conn.close()
             }
         }
     }
@@ -176,14 +201,15 @@ object SftpRepo {
     suspend fun delete(
         profile: RouterProfile,
         remoteName: String,
-        onFingerprintLearned: (String) -> Unit = {}
+        onFingerprintLearned: (String) -> Unit = {},
+        onTunnelFingerprintLearned: (String) -> Unit = {}
     ) {
         withContext(Dispatchers.IO) {
-            val ssh = connect(profile, onFingerprintLearned)
+            val conn = connect(profile, onFingerprintLearned, onTunnelFingerprintLearned)
             try {
-                ssh.newSFTPClient().use { sftp -> sftp.rm(remoteName) }
+                conn.ssh.newSFTPClient().use { sftp -> sftp.rm(remoteName) }
             } finally {
-                ssh.disconnect()
+                conn.close()
             }
         }
     }

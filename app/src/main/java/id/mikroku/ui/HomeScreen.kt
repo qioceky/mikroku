@@ -85,6 +85,12 @@ fun HomeScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var keepPassword by remember { mutableStateOf(true) }
     var method by remember { mutableStateOf(ConnMethod.API) }
+    var sshTunnel by remember { mutableStateOf(false) }
+    var sshHost by remember { mutableStateOf("") }
+    var sshPort by remember { mutableStateOf("22") }
+    var sshUsername by remember { mutableStateOf("root") }
+    var sshPassword by remember { mutableStateOf("") }
+    var sshPasswordVisible by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var savedNote by remember { mutableStateOf<String?>(null) }
 
@@ -146,6 +152,11 @@ fun HomeScreen(
             username = prefill.username
             if (prefill.password.isNotBlank()) password = prefill.password
             method = prefill.connMethod
+            sshTunnel = prefill.sshTunnel
+            sshHost = prefill.sshHost
+            sshPort = prefill.sshPort.toString()
+            sshUsername = prefill.sshUsername
+            if (prefill.sshPassword.isNotBlank()) sshPassword = prefill.sshPassword
             tab = 0
             formError = null
         }
@@ -159,6 +170,14 @@ fun HomeScreen(
         }
         if (username.isBlank()) {
             formError = "Isi username dulu."
+            return null
+        }
+        if (sshTunnel && sshHost.isBlank()) {
+            formError = "Isi alamat VPS untuk tunnel SSH dulu."
+            return null
+        }
+        if (sshTunnel && sshUsername.isBlank()) {
+            formError = "Isi user SSH VPS dulu."
             return null
         }
         var host = raw
@@ -191,7 +210,14 @@ fun HomeScreen(
             note = existing?.note ?: "",
             group = existing?.group ?: "",
             certFingerprint = existing?.certFingerprint,
-            sshFingerprint = existing?.sshFingerprint
+            sshFingerprint = existing?.sshFingerprint,
+            sshTunnel = sshTunnel,
+            sshHost = sshHost.trim(),
+            sshPort = sshPort.toIntOrNull() ?: 22,
+            sshUsername = sshUsername.trim(),
+            sshPassword = sshPassword,
+            sshTunnelFingerprint = if (existing != null && existing.sshHost == sshHost.trim())
+                existing.sshTunnelFingerprint else null
         )
     }
 
@@ -244,6 +270,13 @@ fun HomeScreen(
                 passwordVisible = passwordVisible, onToggleVisible = { passwordVisible = !passwordVisible },
                 keepPassword = keepPassword, onKeep = { keepPassword = it },
                 method = method, onMethod = { method = it },
+                sshTunnel = sshTunnel, onSshTunnel = { sshTunnel = it },
+                sshHost = sshHost, onSshHost = { sshHost = it },
+                sshPort = sshPort, onSshPort = { sshPort = it },
+                sshUsername = sshUsername, onSshUsername = { sshUsername = it },
+                sshPassword = sshPassword, onSshPassword = { sshPassword = it },
+                sshPasswordVisible = sshPasswordVisible,
+                onToggleSshVisible = { sshPasswordVisible = !sshPasswordVisible },
                 error = formError, savedNote = savedNote,
                 onSave = {
                     val session = buildSession() ?: return@LoginForm
@@ -342,6 +375,12 @@ private fun LoginForm(
     passwordVisible: Boolean, onToggleVisible: () -> Unit,
     keepPassword: Boolean, onKeep: (Boolean) -> Unit,
     method: ConnMethod, onMethod: (ConnMethod) -> Unit,
+    sshTunnel: Boolean, onSshTunnel: (Boolean) -> Unit,
+    sshHost: String, onSshHost: (String) -> Unit,
+    sshPort: String, onSshPort: (String) -> Unit,
+    sshUsername: String, onSshUsername: (String) -> Unit,
+    sshPassword: String, onSshPassword: (String) -> Unit,
+    sshPasswordVisible: Boolean, onToggleSshVisible: () -> Unit,
     error: String?, savedNote: String?,
     onSave: () -> Unit, onConnect: () -> Unit, onQr: () -> Unit
 ) {
@@ -396,6 +435,51 @@ private fun LoginForm(
                 )
             }
             ConnMethod.API_SSL -> {}
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = sshTunnel, onCheckedChange = onSshTunnel)
+            Text("Remote via SSH (lewat VPS)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        if (sshTunnel) {
+            Text(
+                "MikroKu menyambung SSH ke VPS lalu meneruskan ke alamat router di atas " +
+                    "sebagaimana terlihat dari VPS (mis. IP tunnel 10.10.10.2). " +
+                    "Untuk mengakses router dari luar jaringan lokal.",
+                color = Muted, fontSize = 11.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            FormField("Alamat VPS") {
+                NeoField(sshHost, onSshHost, Fa.SERVER, placeholder = "IP / host VPS")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    FormField("Port SSH") {
+                        NeoField(sshPort, onSshPort, Fa.PLUG, placeholder = "22")
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    FormField("User SSH") {
+                        NeoField(sshUsername, onSshUsername, Fa.USER, placeholder = "root")
+                    }
+                }
+            }
+            FormField("Password SSH") {
+                NeoField(
+                    sshPassword, onSshPassword, Fa.LOCK,
+                    visualTransformation = if (sshPasswordVisible) VisualTransformation.None
+                    else PasswordVisualTransformation(),
+                    trailing = {
+                        Text(
+                            if (sshPasswordVisible) "Sembunyi" else "Lihat",
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                            modifier = Modifier
+                                .clickable { onToggleSshVisible() }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                )
+            }
         }
 
         error?.let {

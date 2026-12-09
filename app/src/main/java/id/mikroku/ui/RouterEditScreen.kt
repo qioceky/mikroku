@@ -54,6 +54,11 @@ fun RouterEditScreen(
     var password by remember { mutableStateOf(initial?.password ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var group by remember { mutableStateOf(initial?.group ?: "") }
+    var sshTunnel by remember { mutableStateOf(initial?.sshTunnel ?: false) }
+    var sshHost by remember { mutableStateOf(initial?.sshHost ?: "") }
+    var sshPortText by remember { mutableStateOf((initial?.sshPort ?: 22).toString()) }
+    var sshUsername by remember { mutableStateOf(initial?.sshUsername ?: "root") }
+    var sshPassword by remember { mutableStateOf(initial?.sshPassword ?: "") }
     var showQr by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
@@ -64,6 +69,7 @@ fun RouterEditScreen(
     fun buildProfile(): RouterProfile? {
         val port = portText.toIntOrNull() ?: return null
         if (name.isBlank() || host.isBlank() || username.isBlank()) return null
+        if (sshTunnel && (sshHost.isBlank() || sshUsername.isBlank())) return null
         return RouterProfile(
             id = initial?.id ?: java.util.UUID.randomUUID().toString(),
             name = name.trim(),
@@ -83,7 +89,15 @@ fun RouterEditScreen(
             ) initial.certFingerprint else null,
             sshFingerprint = if (!clearFingerprints && initial != null &&
                 initial.host == host.trim()
-            ) initial.sshFingerprint else null
+            ) initial.sshFingerprint else null,
+            sshTunnel = sshTunnel,
+            sshHost = sshHost.trim(),
+            sshPort = sshPortText.toIntOrNull() ?: 22,
+            sshUsername = sshUsername.trim(),
+            sshPassword = sshPassword,
+            sshTunnelFingerprint = if (!clearFingerprints && initial != null &&
+                initial.sshHost == sshHost.trim()
+            ) initial.sshTunnelFingerprint else null
         )
     }
 
@@ -164,6 +178,38 @@ fun RouterEditScreen(
             Spacer(Modifier.height(8.dp))
         }
 
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = sshTunnel, onCheckedChange = { sshTunnel = it })
+            Text("Remote via SSH (lewat VPS)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        if (sshTunnel) {
+            NeoCard(fill = MikroBlue) {
+                Text(
+                    "MikroKu menyambung SSH ke VPS lalu meneruskan ke alamat router di atas " +
+                        "sebagaimana terlihat dari VPS (mis. IP tunnel 10.10.10.2:8291). " +
+                        "Untuk mengakses router dari luar jaringan lokal tanpa membuka " +
+                        "port router ke internet.",
+                    fontSize = 12.sp
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Field("Alamat VPS", sshHost) { sshHost = it }
+            Field("Port SSH", sshPortText) { sshPortText = it.filter { c -> c.isDigit() } }
+            Field("User SSH", sshUsername) { sshUsername = it }
+            Column {
+                Text("Password SSH", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Muted)
+                OutlinedTextField(
+                    value = sshPassword,
+                    onValueChange = { sshPassword = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+
         if (initial != null) {
             NeoButton("Tampilkan QR Profil Ini", fill = CardFill) { showQr = true }
             Spacer(Modifier.height(10.dp))
@@ -197,12 +243,15 @@ fun RouterEditScreen(
             )
         }
 
-        if (initial != null && (initial.certFingerprint != null || initial.sshFingerprint != null)) {
+        if (initial != null && (initial.certFingerprint != null || initial.sshFingerprint != null ||
+                initial.sshTunnelFingerprint != null)
+        ) {
             NeoCard {
                 Text(
                     "Sidik jari keamanan tersimpan untuk router ini " +
-                        "(sertifikat API-SSL & kunci SSH). Bila router diganti atau diinstal " +
-                        "ulang, hapus sidik jarinya agar koneksi berikutnya mempelajarinya ulang.",
+                        "(sertifikat API-SSL, kunci SSH router & VPS). Bila router/VPS diganti " +
+                        "atau diinstal ulang, hapus sidik jarinya agar koneksi berikutnya " +
+                        "mempelajarinya ulang.",
                     fontSize = 12.sp, fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(8.dp))
@@ -228,7 +277,7 @@ fun RouterEditScreen(
             NeoButton(if (testing) "Menguji…" else "Tes Koneksi", Modifier.weight(1f), fill = CardFill, enabled = !testing) {
                 val profile = buildProfile()
                 if (profile == null) {
-                    status = "Lengkapi nama, host, port, dan username dulu."
+                    status = "Lengkapi nama, host, port, username (dan alamat/user VPS bila Remote via SSH aktif)."
                     return@NeoButton
                 }
                 testing = true
@@ -246,7 +295,7 @@ fun RouterEditScreen(
             NeoButton("Simpan", Modifier.weight(1f)) {
                 val profile = buildProfile()
                 if (profile == null) {
-                    status = "Lengkapi nama, host, port, dan username dulu."
+                    status = "Lengkapi nama, host, port, username (dan alamat/user VPS bila Remote via SSH aktif)."
                 } else onSave(profile)
             }
         }

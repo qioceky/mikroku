@@ -56,10 +56,14 @@ fun RouterDetailScreen(
     profile: RouterProfile,
     onBack: () -> Unit,
     onFingerprintLearned: (String) -> Unit,
-    onSshFingerprintLearned: (String) -> Unit = {}
+    onSshFingerprintLearned: (String) -> Unit = {},
+    onSshTunnelFingerprintLearned: (String) -> Unit = {}
 ) {
     val manager = remember(profile.id) {
-        SessionManager(profile, onFingerprintLearned, onSshFingerprintLearned)
+        SessionManager(
+            profile, onFingerprintLearned, onSshFingerprintLearned,
+            onSshTunnelFingerprintLearned
+        )
     }
     var connected by remember { mutableStateOf(false) }
     var connectError by remember { mutableStateOf<String?>(null) }

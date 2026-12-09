@@ -28,8 +28,24 @@ data class RouterProfile(
     /** Sidik jari sertifikat api-ssl (TOFU); null bila belum pernah konek SSL. */
     val certFingerprint: String? = null,
     /** Sidik jari kunci host SSH untuk SFTP (TOFU); null bila belum pernah transfer. */
-    val sshFingerprint: String? = null
+    val sshFingerprint: String? = null,
+    /**
+     * Remote via SSH: MikroKu menyambung SSH ke VPS dulu, lalu meneruskan
+     * (local port forward) ke [host]:[port] sebagaimana terlihat dari VPS
+     * (mis. IP tunnel router 10.10.10.2:8291). Tanpa ini, [host] dihubungi
+     * langsung dari HP.
+     */
+    val sshTunnel: Boolean = false,
+    /** Alamat VPS untuk tunnel SSH. */
+    val sshHost: String = "",
+    val sshPort: Int = 22,
+    val sshUsername: String = "root",
+    val sshPassword: String = "",
+    /** Sidik jari kunci host VPS (TOFU); null bila belum pernah konek. */
+    val sshTunnelFingerprint: String? = null
 ) {
+    /** True bila koneksi ke router harus lewat tunnel SSH ke VPS. */
+    val viaSshTunnel: Boolean get() = sshTunnel && sshHost.isNotBlank()
     /** Metode koneksi efektif; profil lama tanpa field method diturunkan dari useSsl. */
     val connMethod: ConnMethod
         get() = when (method) {
@@ -59,6 +75,12 @@ data class RouterProfile(
         put("group", group)
         if (certFingerprint != null) put("certFingerprint", certFingerprint)
         if (sshFingerprint != null) put("sshFingerprint", sshFingerprint)
+        put("sshTunnel", sshTunnel)
+        put("sshHost", sshHost)
+        put("sshPort", sshPort)
+        put("sshUsername", sshUsername)
+        put("sshPassword", sshPassword)
+        if (sshTunnelFingerprint != null) put("sshTunnelFingerprint", sshTunnelFingerprint)
     }
 
     companion object {
@@ -74,7 +96,13 @@ data class RouterProfile(
             note = o.optString("note", ""),
             group = o.optString("group", ""),
             certFingerprint = if (o.has("certFingerprint")) o.optString("certFingerprint") else null,
-            sshFingerprint = if (o.has("sshFingerprint")) o.optString("sshFingerprint") else null
+            sshFingerprint = if (o.has("sshFingerprint")) o.optString("sshFingerprint") else null,
+            sshTunnel = o.optBoolean("sshTunnel", false),
+            sshHost = o.optString("sshHost", ""),
+            sshPort = o.optInt("sshPort", 22),
+            sshUsername = o.optString("sshUsername", "root"),
+            sshPassword = o.optString("sshPassword", ""),
+            sshTunnelFingerprint = if (o.has("sshTunnelFingerprint")) o.optString("sshTunnelFingerprint") else null
         )
     }
 }

@@ -676,7 +676,8 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                                     progressText = text
                                 }
                             },
-                            onFingerprintLearned = { fp -> manager.learnSshFingerprint(fp) }
+                            onFingerprintLearned = { fp -> manager.learnSshFingerprint(fp) },
+                            onTunnelFingerprintLearned = { fp -> manager.learnSshTunnelFingerprint(fp) }
                         )
                     }
                     msg = "Terunduh ke HP: ${entry.name}"
@@ -714,7 +715,8 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                 input.use {
                     SftpRepo.upload(
                         manager.sftpProfile(), it, remoteName,
-                        onFingerprintLearned = { fp -> manager.learnSshFingerprint(fp) }
+                        onFingerprintLearned = { fp -> manager.learnSshFingerprint(fp) },
+                        onTunnelFingerprintLearned = { fp -> manager.learnSshTunnelFingerprint(fp) }
                     )
                 }
                 msg = "Terunggah ke router: $remoteName"

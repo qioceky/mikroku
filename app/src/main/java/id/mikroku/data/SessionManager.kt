@@ -27,13 +27,15 @@ import java.io.IOException
 class SessionManager(
     private val profile: RouterProfile,
     private val onFingerprintLearned: (String) -> Unit = {},
-    private val onSshFingerprintLearned: (String) -> Unit = {}
+    private val onSshFingerprintLearned: (String) -> Unit = {},
+    private val onSshTunnelFingerprintLearned: (String) -> Unit = {}
 ) : AutoCloseable {
 
     private val mutex = Mutex()
     private var session: RouterSession? = null
     private var learnedFingerprint: String? = profile.certFingerprint
     private var learnedSshFingerprint: String? = profile.sshFingerprint
+    private var learnedSshTunnelFingerprint: String? = profile.sshTunnelFingerprint
 
     /** True bila profil ini memakai backend WinBox (8291). */
     val isWinbox: Boolean get() = profile.connMethod == ConnMethod.WINBOX
@@ -55,20 +57,32 @@ class SessionManager(
     fun connectionProfile(): RouterProfile = profile
 
     /**
-     * Profil untuk SFTP: sidik jari SSH yang dipelajari sesi ini (bila ada)
-     * ikut serta agar transfer berikutnya langsung menegakkannya.
+     * Profil untuk SFTP: sidik jari SSH (router + VPS tunnel) yang
+     * dipelajari sesi ini ikut serta agar transfer berikutnya langsung
+     * menegakkannya.
      */
     fun sftpProfile(): RouterProfile {
+        var p = profile
         val fp = learnedSshFingerprint
-        return if (fp != null && fp != profile.sshFingerprint)
-            profile.copy(sshFingerprint = fp) else profile
+        if (fp != null && fp != p.sshFingerprint) p = p.copy(sshFingerprint = fp)
+        val tfp = learnedSshTunnelFingerprint
+        if (tfp != null && tfp != p.sshTunnelFingerprint) p = p.copy(sshTunnelFingerprint = tfp)
+        return p
     }
 
-    /** Catat sidik jari SSH yang dipelajari dari transfer pertama. */
+    /** Catat sidik jari SSH router yang dipelajari dari transfer pertama. */
     fun learnSshFingerprint(fp: String) {
         if (learnedSshFingerprint == null) {
             learnedSshFingerprint = fp
             onSshFingerprintLearned(fp)
+        }
+    }
+
+    /** Catat sidik jari VPS yang dipelajari dari terowongan pertama. */
+    fun learnSshTunnelFingerprint(fp: String) {
+        if (learnedSshTunnelFingerprint == null) {
+            learnedSshTunnelFingerprint = fp
+            onSshTunnelFingerprintLearned(fp)
         }
     }
 
@@ -215,14 +229,23 @@ class SessionManager(
     private suspend fun openLocked(): RouterSession {
         // Pakai sidik jari yang dipelajari sesi sebelumnya agar pemeriksaan
         // TOFU pada sambung ulang tetap menegakkan sidik jari yang sama.
+        var effective = profile
         val fp = learnedFingerprint
-        val effective = if (fp != null && profile.certFingerprint == null)
-            profile.copy(certFingerprint = fp) else profile
+        if (fp != null && effective.certFingerprint == null)
+            effective = effective.copy(certFingerprint = fp)
+        val tfp = learnedSshTunnelFingerprint
+        if (tfp != null && effective.sshTunnelFingerprint == null)
+            effective = effective.copy(sshTunnelFingerprint = tfp)
         val s = MonitorRepo.openSession(effective)
         val newFp = s.certFingerprint
         if (newFp != null && learnedFingerprint == null) {
             learnedFingerprint = newFp
             onFingerprintLearned(newFp)
+        }
+        val newTunnelFp = s.sshTunnelFingerprint
+        if (newTunnelFp != null && learnedSshTunnelFingerprint == null) {
+            learnedSshTunnelFingerprint = newTunnelFp
+            onSshTunnelFingerprintLearned(newTunnelFp)
         }
         session = s
         return s

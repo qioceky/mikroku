@@ -105,15 +105,22 @@ fun MikroKuApp() {
             if (!force && now - (statusCheckedAt[profile.id] ?: 0L) < 90_000) return@forEach
             statusCheckedAt[profile.id] = now
             scope.launch {
-                val fp = try {
+                val (fp, tunnelFp) = try {
                     MonitorRepo.testConnection(profile)
                 } catch (e: Exception) {
                     statuses[profile.id] = false
                     return@launch
                 }
                 statuses[profile.id] = true
-                if (fp != null && profile.certFingerprint == null) {
-                    persist(routers.map { if (it.id == profile.id) it.copy(certFingerprint = fp) else it })
+                val learnCert = fp != null && profile.certFingerprint == null
+                val learnTunnel = tunnelFp != null && profile.sshTunnelFingerprint == null
+                if (learnCert || learnTunnel) {
+                    persist(routers.map {
+                        if (it.id == profile.id) it.copy(
+                            certFingerprint = if (learnCert) fp else it.certFingerprint,
+                            sshTunnelFingerprint = if (learnTunnel) tunnelFp else it.sshTunnelFingerprint
+                        ) else it
+                    })
                 }
             }
         }
@@ -195,6 +202,11 @@ fun MikroKuApp() {
                         if (routers.any { it.id == s.profile.id }) {
                             persist(routers.map { if (it.id == s.profile.id) it.copy(sshFingerprint = fp) else it })
                         }
+                    },
+                    onSshTunnelFingerprintLearned = { fp ->
+                        if (routers.any { it.id == s.profile.id }) {
+                            persist(routers.map { if (it.id == s.profile.id) it.copy(sshTunnelFingerprint = fp) else it })
+                        }
                     }
                 )
                 is Screen.Guide -> GuideScreen(onBack = { screen = Screen.Home })
@@ -246,7 +258,7 @@ fun RouterCard(
                 Column {
                     Text(profile.name, fontWeight = FontWeight.Black, fontSize = 16.sp)
                     Text(
-                        "${profile.host}:${profile.port} • ${when (profile.connMethod) { id.mikroku.data.ConnMethod.WINBOX -> "WinBox"; id.mikroku.data.ConnMethod.API_SSL -> "API-SSL"; id.mikroku.data.ConnMethod.API -> "API" }} • ${profile.username}",
+                        "${profile.host}:${profile.port} • ${when (profile.connMethod) { id.mikroku.data.ConnMethod.WINBOX -> "WinBox"; id.mikroku.data.ConnMethod.API_SSL -> "API-SSL"; id.mikroku.data.ConnMethod.API -> "API" }}${if (profile.viaSshTunnel) " via SSH" else ""} • ${profile.username}",
                         color = Muted, fontSize = 12.sp
                     )
                     if (profile.note.isNotBlank()) {

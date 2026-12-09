@@ -36,45 +36,65 @@ data class InterfaceData(
 
 /**
  * Hasil koneksi: tepat satu backend terisi — [client] untuk API/API-SSL,
- * [winbox] untuk WinBox — plus sidik jari sertifikat (mode API-SSL).
+ * [winbox] untuk WinBox — plus sidik jari sertifikat (mode API-SSL) dan
+ * sidik jari VPS yang baru dipelajari (mode Remote via SSH). Bila koneksi
+ * berjalan lewat terowongan SSH, [tunnel] ikut ditutup bersama sesi.
  */
 class RouterSession(
     val client: MikrotikClient?,
     val winbox: WinboxClient?,
-    val certFingerprint: String?
+    val certFingerprint: String?,
+    val sshTunnelFingerprint: String? = null,
+    private val tunnel: SshTunnelHandle? = null
 ) : AutoCloseable {
     override fun close() {
         client?.close()
         winbox?.close()
+        tunnel?.close()
     }
 }
 
 object MonitorRepo {
 
     suspend fun openSession(profile: RouterProfile): RouterSession = withContext(Dispatchers.IO) {
-        if (profile.connMethod == ConnMethod.WINBOX) {
-            val wc = WinboxClient.connect(profile.host, profile.port)
+        // Remote via SSH: buka terowongan ke VPS dulu, lalu sambung ke
+        // 127.0.0.1:<port lokal> yang diteruskan ke router dari sisi VPS.
+        val tunnel = if (profile.viaSshTunnel) SshTunnel.open(profile) else null
+        val connectHost = if (tunnel != null) "127.0.0.1" else profile.host
+        val connectPort = tunnel?.localPort ?: profile.port
+        try {
+            if (profile.connMethod == ConnMethod.WINBOX) {
+                val wc = WinboxClient.connect(connectHost, connectPort)
+                try {
+                    wc.login(profile.username, profile.password)
+                } catch (e: Exception) {
+                    wc.close()
+                    throw e
+                }
+                return@withContext RouterSession(
+                    null, wc, null, tunnel?.learnedFingerprint, tunnel
+                )
+            }
+            val client = MikrotikClient.connect(
+                host = connectHost,
+                port = connectPort,
+                useSsl = profile.useSsl,
+                expectedFingerprint = profile.certFingerprint
+            )
             try {
-                wc.login(profile.username, profile.password)
+                client.login(profile.username, profile.password)
             } catch (e: Exception) {
-                wc.close()
+                client.close()
                 throw e
             }
-            return@withContext RouterSession(null, wc, null)
-        }
-        val client = MikrotikClient.connect(
-            host = profile.host,
-            port = profile.port,
-            useSsl = profile.useSsl,
-            expectedFingerprint = profile.certFingerprint
-        )
-        try {
-            client.login(profile.username, profile.password)
+            RouterSession(
+                client, null, client.serverCertFingerprint,
+                tunnel?.learnedFingerprint, tunnel
+            )
         } catch (e: Exception) {
-            client.close()
+            tunnel?.close()
             throw e
         }
-        RouterSession(client, null, client.serverCertFingerprint)
     }
 
     suspend fun fetchDashboard(client: MikrotikClient): DashboardData = withContext(Dispatchers.IO) { synchronized(client) {
@@ -150,7 +170,12 @@ object MonitorRepo {
         synchronized(client) { client.runCommand("/system/reboot") }
     }
 
-    suspend fun testConnection(profile: RouterProfile): String? = withContext(Dispatchers.IO) {
-        openSession(profile).use { it.certFingerprint }
-    }
+    /**
+     * Tes sambung + login; mengembalikan sidik jari yang baru dipelajari
+     * (sertifikat API-SSL, kunci host VPS) agar pemanggil bisa menyimpannya.
+     */
+    suspend fun testConnection(profile: RouterProfile): Pair<String?, String?> =
+        withContext(Dispatchers.IO) {
+            openSession(profile).use { it.certFingerprint to it.sshTunnelFingerprint }
+        }
 }
