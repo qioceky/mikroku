@@ -3,7 +3,7 @@ package id.mikroku.data
 import id.mikroku.api.ApiException
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.SecurityUtils
-import net.schmizz.sshj.connection.channel.direct.LocalPortForwarder
+import net.schmizz.sshj.connection.channel.direct.Parameters
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import net.schmizz.sshj.userauth.UserAuthException
 import org.bouncycastle.jce.provider.BouncyCastleProvider
@@ -122,7 +122,7 @@ object SshTunnel {
         try {
             serverSocket.reuseAddress = true
             serverSocket.bind(InetSocketAddress("127.0.0.1", 0))
-            val params = LocalPortForwarder.Parameters(
+            val params = Parameters(
                 "127.0.0.1", serverSocket.localPort, profile.host.trim(), remotePort
             )
             val forwarder = ssh.newLocalPortForwarder(params, serverSocket)
