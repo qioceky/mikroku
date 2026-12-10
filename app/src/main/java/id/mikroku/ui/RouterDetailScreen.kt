@@ -360,7 +360,7 @@ private fun DashboardTab(manager: SessionManager, profile: RouterProfile) {
                         }
                     }
                     Text(
-                        "Deteksi otomatis RouterOS per interface. Atur di Menu → Tools → Internet Detect.",
+                        "Deteksi otomatis RouterOS per interface. Atur di Menu → Alat → Internet Detect.",
                         color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -553,9 +553,10 @@ fun friendlyError(e: Exception): String {
     // sampai tertelan cabang TLS di bawah (bug lapangan v1.6.1).
     if (msg.contains("lewat WinBox", ignoreCase = true)) return msg
     if (msg.contains("Sidik jari", ignoreCase = true)) return msg
+    if (msg.contains("dari sisi VPS", ignoreCase = true)) return msg
     if (msg.contains("SSL", ignoreCase = true) || msg.contains("handshake", ignoreCase = true)) {
         return "Jabat tangan TLS (API-SSL) ditolak router. Sambung lewat API 8728, lalu " +
-            "jalankan Menu → Tools → Siapkan API-SSL (memasang sertifikat + memulai ulang " +
+            "jalankan Menu → Alat → Siapkan API-SSL (memasang sertifikat + memulai ulang " +
             "service-nya), kemudian sambung ulang via 8729. Bila masih gagal setelah itu, " +
             "kirim screenshot-nya — jangan menyerah dulu."
     }

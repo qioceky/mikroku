@@ -65,7 +65,7 @@ fun GuideScreen(onBack: () -> Unit) {
         StepCard(
             "4", "Khusus API-SSL (8729)",
             "api-ssl butuh sertifikat di router (System → Certificates) yang ditunjuk di IP → Services → api-ssl → Certificate. " +
-                "Atau sambung lewat API 8728 lalu jalankan Menu → Tools → Siapkan API-SSL; MikroKu memasang sertifikatnya untukmu. " +
+                "Atau sambung lewat API 8728 lalu jalankan Menu → Alat → Siapkan API-SSL; MikroKu memasang sertifikatnya untukmu. " +
                 "Saat pertama kali tersambung via SSL, MikroKu menyimpan sidik jari sertifikat dan akan menolak bila sidik jari berubah."
         )
         StepCard(

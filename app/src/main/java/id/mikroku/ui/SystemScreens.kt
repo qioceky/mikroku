@@ -17,7 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -28,7 +30,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -50,6 +54,8 @@ import id.mikroku.data.SessionManager
 import id.mikroku.data.SettingsStore
 import id.mikroku.data.SftpRepo
 import id.mikroku.data.SystemRepo
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Hub administrasi sistem (v0.5). */
@@ -598,17 +604,73 @@ private fun LogsSection(manager: SessionManager, tick: Int) {
     }
 }
 
-private fun fileRenameForm(existing: FileEntry): CrudFormSpec =
-    CrudFormSpec(
-        title = "Ganti Nama File",
+private fun fileRenameForm(existing: FileEntry): CrudFormSpec {
+    val parent = existing.name.substringBeforeLast('/', "")
+    val isFolder = existing.type == "directory" || existing.type == "disk"
+    return CrudFormSpec(
+        title = if (isFolder) "Ganti Nama Folder" else "Ganti Nama File",
         isEdit = true,
         fields = listOf(
-            CrudField("name", "Nama Baru", existing.name, required = true)
+            CrudField(
+                "name", "Nama Baru", existing.name.substringAfterLast('/'), required = true,
+                hint = if (parent.isEmpty()) "Di folder akar" else "Tetap di folder $parent"
+            )
         ),
         submit = { client, v ->
-            CrudRepo.set(client, "/file", existing.id, mapOf("name" to (v["name"] ?: "")))
+            val newName = (v["name"] ?: "").trim()
+            if (newName.contains('/')) throw ApiException("Nama tidak boleh mengandung tanda /")
+            val full = if (parent.isEmpty()) newName else "$parent/$newName"
+            CrudRepo.set(client, "/file", existing.id, mapOf("name" to full))
         }
     )
+}
+
+private data class FolderChild(
+    val entry: FileEntry?,
+    val name: String,
+    val path: String,
+    val isFolder: Boolean,
+    val childCount: Int
+)
+
+/** Anak langsung [current] ("" = akar) dari daftar datar /file router. */
+private fun folderChildren(all: List<FileEntry>, current: String): List<FolderChild> {
+    val prefix = if (current.isEmpty()) "" else "$current/"
+    val folders = linkedMapOf<String, FileEntry?>()
+    val files = mutableListOf<FileEntry>()
+    for (e in all) {
+        if (!e.name.startsWith(prefix)) continue
+        val rest = e.name.removePrefix(prefix)
+        if (rest.isEmpty()) continue
+        val slash = rest.indexOf('/')
+        when {
+            slash >= 0 -> {
+                val dir = prefix + rest.substring(0, slash)
+                if (dir !in folders) folders[dir] = null
+            }
+            e.type == "directory" || e.type == "disk" -> folders[e.name] = e
+            else -> files += e
+        }
+    }
+    val folderList = folders.map { (path, entry) ->
+        FolderChild(entry, path.substringAfterLast('/'), path, true, directChildCount(all, path))
+    }.sortedBy { it.name.lowercase() }
+    val fileList = files.map { e ->
+        FolderChild(e, e.name.substringAfterLast('/'), e.name, false, 0)
+    }.sortedBy { it.name.lowercase() }
+    return folderList + fileList
+}
+
+private fun directChildCount(all: List<FileEntry>, folder: String): Int {
+    val prefix = "$folder/"
+    val names = mutableSetOf<String>()
+    for (e in all) {
+        if (!e.name.startsWith(prefix)) continue
+        val rest = e.name.removePrefix(prefix)
+        if (rest.isNotEmpty()) names += rest.substringBefore('/')
+    }
+    return names.size
+}
 
 private fun queryDisplayName(context: Context, uri: Uri): String? =
     try {
@@ -649,6 +711,21 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    var currentPath by rememberSaveable { mutableStateOf("") }
+    var rows by remember { mutableStateOf<List<FileEntry>?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(manager, tick) {
+        while (isActive) {
+            try {
+                rows = manager.run { SystemRepo.fetchFiles(it) }
+                loadError = null
+            } catch (e: Exception) {
+                loadError = friendlyError(e)
+            }
+            delay(10_000)
+        }
+    }
+
     var pendingDownload by remember { mutableStateOf<FileEntry?>(null) }
     val downloadLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("*/*")
@@ -669,8 +746,8 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                             manager.sftpProfile(), entry.name, it,
                             onProgress = { done, total ->
                                 val text = if (total > 0)
-                                    "Mengunduh ${entry.name}: ${formatBytes(done)} / ${formatBytes(total)}"
-                                else "Mengunduh ${entry.name}: ${formatBytes(done)}"
+                                    "Mengunduh ${entry.name.substringAfterLast('/')}: ${formatBytes(done)} / ${formatBytes(total)}"
+                                else "Mengunduh ${entry.name.substringAfterLast('/')}: ${formatBytes(done)}"
                                 if (text != lastShown) {
                                     lastShown = text
                                     progressText = text
@@ -680,7 +757,7 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                             onTunnelFingerprintLearned = { fp -> manager.learnSshTunnelFingerprint(fp) }
                         )
                     }
-                    msg = "Terunduh ke HP: ${entry.name}"
+                    msg = "Terunduh ke HP: ${entry.name.substringAfterLast('/')}"
                 } catch (e: Exception) {
                     msg = sftpFriendlyError(e)
                 }
@@ -704,7 +781,8 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
 
     fun doUpload() {
         val uri = pickedUpload ?: return
-        val remoteName = uploadTarget ?: pickedName
+        val remoteName = uploadTarget
+            ?: if (currentPath.isEmpty()) pickedName else "$currentPath/$pickedName"
         if (busy || remoteName.isBlank()) return
         scope.launch {
             busy = true
@@ -745,7 +823,10 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
             )
         }
         Spacer(Modifier.height(10.dp))
-        NeoButton("+ Unggah File ke Router", fill = CardFill, enabled = !busy) {
+        NeoButton(
+            if (currentPath.isEmpty()) "+ Unggah File ke Router" else "+ Unggah File ke Folder Ini",
+            fill = CardFill, enabled = !busy
+        ) {
             uploadTarget = null
             uploadLauncher.launch(arrayOf("*/*"))
         }
@@ -754,10 +835,12 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
             NeoCard {
                 val target = uploadTarget
                 Text(
-                    if (target != null) {
-                        "Ganti isi file \"$target\" dengan \"$pickedName\"? Isi lama tertimpa."
-                    } else {
-                        "Unggah \"$pickedName\" ke router?"
+                    when {
+                        target != null ->
+                            "Ganti isi file \"${target.substringAfterLast('/')}\" dengan \"$pickedName\"? Isi lama tertimpa."
+                        currentPath.isNotEmpty() ->
+                            "Unggah \"$pickedName\" ke folder \"$currentPath\"?"
+                        else -> "Unggah \"$pickedName\" ke router?"
                     },
                     fontWeight = FontWeight.Black, fontSize = 13.sp
                 )
@@ -780,44 +863,117 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
             Text(it, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
-        PollingCards(
-            manager = manager, resetKey = "sys-file", tick = tick, onChanged = onChanged,
-            fetch = { SystemRepo.fetchFiles(it) },
-            emptyText = "Belum ada file.",
-            itemKey = { it.id }
-        ) { e, changed ->
-            NeoCard {
-                Text(e.name, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                val meta = buildString {
-                    if (e.type.isNotBlank()) append(e.type)
-                    append(" • ${formatBytes(e.size)}")
-                    if (e.creationTime.isNotBlank()) append(" • ${e.creationTime}")
+        val segments = if (currentPath.isEmpty()) listOf("") else
+            listOf("") + currentPath.split('/').runningFold("") { acc, part ->
+                if (acc.isEmpty()) part else "$acc/$part"
+            }.drop(1)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (currentPath.isNotEmpty()) {
+                SmallButton("Naik") {
+                    currentPath = currentPath.substringBeforeLast('/', "")
                 }
-                Text(meta, color = Muted, fontSize = 11.sp)
-                Spacer(Modifier.height(8.dp))
-                if (e.type != "directory") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton("Unduh") {
-                            if (!busy) {
-                                pendingDownload = e
-                                downloadLauncher.launch(e.name)
+            }
+            segments.forEachIndexed { index, path ->
+                if (index > 0) Text("›", color = Muted, fontWeight = FontWeight.Black)
+                val active = path == currentPath
+                SmallButton(
+                    if (path.isEmpty()) "Akar" else path.substringAfterLast('/'),
+                    fill = if (active) MikroYellow else CardFill,
+                    textColor = if (active) Color(0xFF161616) else Ink
+                ) { currentPath = path }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        loadError?.let {
+            Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+        }
+        val list = rows
+        if (list == null) {
+            Text(
+                if (loadError != null) "Gagal memuat data." else "Memuat…",
+                fontWeight = FontWeight.Bold
+            )
+        } else {
+            val children = folderChildren(list, currentPath)
+            if (children.isEmpty()) {
+                Text(
+                    if (currentPath.isEmpty()) "Belum ada file." else "Folder ini kosong.",
+                    color = Muted, fontWeight = FontWeight.Bold
+                )
+            }
+            children.forEach { child ->
+                if (child.isFolder) {
+                    NeoCard(onClick = { currentPath = child.path }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FaIcon(Fa.FOLDER, size = 22.sp, color = Color(0xFFB47600))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(child.name, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                Text(
+                                    (if (child.entry?.type == "disk") "Disk" else "Folder") +
+                                        " • ${child.childCount} isi",
+                                    color = Muted, fontSize = 11.sp
+                                )
                             }
+                            FaIcon(Fa.CHEVRON_RIGHT, size = 14.sp, color = Muted)
                         }
-                        SmallButton("Ganti File") {
-                            if (!busy) {
-                                uploadTarget = e.name
-                                uploadLauncher.launch(arrayOf("*/*"))
+                        val entry = child.entry
+                        if (entry != null && entry.type != "disk") {
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SmallButton("Ganti Nama") { form = fileRenameForm(entry) }
+                                ConfirmActionButton("Hapus", run = {
+                                    manager.runNoRetry { CrudRepo.remove(it, "/file", entry.id) }
+                                }, onDone = onChanged)
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                } else {
+                    val e = child.entry!!
+                    NeoCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FaIcon(Fa.FILE, size = 20.sp, color = Muted)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(child.name, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                val meta = buildString {
+                                    if (e.type.isNotBlank()) append(e.type)
+                                    append(" • ${formatBytes(e.size)}")
+                                    if (e.creationTime.isNotBlank()) append(" • ${e.creationTime}")
+                                }
+                                Text(meta, color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SmallButton("Unduh") {
+                                if (!busy) {
+                                    pendingDownload = e
+                                    downloadLauncher.launch(child.name)
+                                }
+                            }
+                            SmallButton("Ganti File") {
+                                if (!busy) {
+                                    uploadTarget = e.name
+                                    uploadLauncher.launch(arrayOf("*/*"))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SmallButton("Ganti Nama") { form = fileRenameForm(e) }
+                            ConfirmActionButton("Hapus", run = {
+                                manager.runNoRetry { CrudRepo.remove(it, "/file", e.id) }
+                            }, onDone = onChanged)
+                        }
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton("Ganti Nama") { form = fileRenameForm(e) }
-                    ConfirmActionButton("Hapus", run = {
-                        manager.runNoRetry { CrudRepo.remove(it, "/file", e.id) }
-                    }, onDone = changed)
-                }
+                Spacer(Modifier.height(10.dp))
             }
         }
     }

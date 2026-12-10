@@ -69,19 +69,20 @@ object SftpRepo {
         // (forward ke port 22 router), karena alamat router hanya
         // terjangkau dari sisi VPS.
         val tunnel = if (profile.viaSshTunnel) {
-            SshTunnel.open(profile, remotePort = SSH_PORT, onFingerprintLearned = onTunnelFingerprintLearned)
+            SshTunnel.open(profile, remotePort = SSH_PORT)
         } else null
         val ssh = SSHClient()
         ssh.connectTimeout = 12_000
         ssh.timeout = 30_000
         val expected = profile.sshFingerprint
+        var learnedRouterFp: String? = null
         var mismatchMessage: String? = null
         ssh.addHostKeyVerifier(object : HostKeyVerifier {
             override fun verify(hostname: String, port: Int, key: PublicKey): Boolean {
                 val fp = SecurityUtils.getFingerprint(key)
                 return when {
                     expected == null -> {
-                        onFingerprintLearned(fp)
+                        learnedRouterFp = fp
                         true
                     }
                     fp.equals(expected, ignoreCase = true) -> true
@@ -111,6 +112,10 @@ object SftpRepo {
             mismatchMessage?.let { throw ApiException(it) }
             throw e
         }
+        // Sidik jari baru disimpan hanya sesudah auth berhasil — sama
+        // seperti jalur sesi utama; percobaan gagal tidak memin apa pun.
+        learnedRouterFp?.let { onFingerprintLearned(it) }
+        tunnel?.learnedFingerprint?.let { onTunnelFingerprintLearned(it) }
         return SftpConn(ssh, tunnel)
     }
 

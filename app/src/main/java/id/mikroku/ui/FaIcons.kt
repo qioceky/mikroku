@@ -58,6 +58,10 @@ object Fa {
     const val ETHERNET = ""
     const val LAYER_GROUP = ""
     const val FILE_LINES = ""
+    const val FOLDER = "\uF07B"
+    const val FILE = "\uF15B"
+    const val CHEVRON_RIGHT = "\uF054"
+    const val ARROW_UP = "\uF062"
 }
 
 private object FaTypeface {

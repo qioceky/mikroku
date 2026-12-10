@@ -1,5 +1,7 @@
 package id.mikroku.data
 
+import id.mikroku.api.ApiException
+import id.mikroku.api.ApiTrapException
 import id.mikroku.api.MikrotikClient
 import id.mikroku.winbox.WinboxClient
 import kotlinx.coroutines.Dispatchers
@@ -93,8 +95,28 @@ object MonitorRepo {
             )
         } catch (e: Exception) {
             tunnel?.close()
+            if (tunnel != null) throw stagedTunnelError(profile, e)
             throw e
         }
+    }
+
+    /**
+     * Bedakan tahap kegagalan Remote via SSH: SSH ke VPS sudah berhasil,
+     * yang gagal adalah jangkauan VPS ke router. Penolakan login sah dan
+     * sidik jari berubah pesannya tidak diganti.
+     */
+    private fun stagedTunnelError(profile: RouterProfile, e: Exception): Exception {
+        val msg = e.message ?: ""
+        if (e is ApiTrapException ||
+            msg.contains("Sidik jari", ignoreCase = true) ||
+            msg.contains("username/password salah", ignoreCase = true) ||
+            msg.contains("periksa user/password", ignoreCase = true)
+        ) return e
+        return ApiException(
+            "SSH ke VPS berhasil, tapi router ${profile.host.trim()}:${profile.port} " +
+                "tidak menjawab dari sisi VPS — cek tunnel router ke VPS dan IP " +
+                "tunnel-nya. (Pesan asli: $msg)"
+        )
     }
 
     suspend fun fetchDashboard(client: MikrotikClient): DashboardData = withContext(Dispatchers.IO) { synchronized(client) {

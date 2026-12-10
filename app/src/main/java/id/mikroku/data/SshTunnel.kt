@@ -61,14 +61,16 @@ object SshTunnel {
      */
     fun open(
         profile: RouterProfile,
-        remotePort: Int = profile.port,
-        onFingerprintLearned: (String) -> Unit = {}
+        remotePort: Int = profile.port
     ): SshTunnelHandle {
         val ssh = SSHClient()
         ssh.connectTimeout = 12_000
         // Tanpa batas baca: terowongan harus hidup selama sesi router,
         // termasuk saat layar tidak sedang polling.
         ssh.timeout = 0
+        // Keepalive 30 detik: sesi idle lama (layar tidak polling, NAT
+        // seluler) tidak diputus diam-diam di tengah jalan.
+        try { ssh.connection.keepAlive.keepAliveInterval = 30 } catch (_: Exception) {}
         val expected = profile.sshTunnelFingerprint
         var learned: String? = null
         var mismatchMessage: String? = null
@@ -77,8 +79,9 @@ object SshTunnel {
                 val fp = SecurityUtils.getFingerprint(key)
                 return when {
                     expected == null -> {
+                        // Dicatat saja; pemanggil menyimpan sesudah auth
+                        // berhasil (lewat handle), bukan di sini.
                         learned = fp
-                        onFingerprintLearned(fp)
                         true
                     }
                     fp.equals(expected, ignoreCase = true) -> true
