@@ -16,7 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -814,7 +817,7 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
         return
     }
 
-    Column {
+    Column(Modifier.fillMaxSize()) {
         NeoCard {
             Text(
                 "Unduh/unggah berjalan lewat SFTP (service SSH router, port 22) dengan " +
@@ -906,7 +909,11 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                     color = Muted, fontWeight = FontWeight.Bold
                 )
             }
-            children.forEach { child ->
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(children, key = { it.path }) { child ->
                 if (child.isFolder) {
                     NeoCard(onClick = { currentPath = child.path }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -973,7 +980,8 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
