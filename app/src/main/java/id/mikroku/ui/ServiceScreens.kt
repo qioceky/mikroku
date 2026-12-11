@@ -160,7 +160,7 @@ fun <T> PollingCards(
             list.isEmpty() -> Text(emptyText, color = Muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list, key = { itemKey(it) }) { entry -> itemContent(entry, onChanged) }
-                item { Spacer(Modifier.height(8.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
@@ -654,7 +654,7 @@ fun QueueScreen(manager: SessionManager, onBack: () -> Unit) {
             PollingCards(
                 manager = manager, resetKey = "q-tree", tick = tick, onChanged = { tick++ },
                 fetch = { ServiceRepo.fetchQueueTree(it) },
-                emptyText = "Queue tree kosong.",
+                emptyText = "Belum ada queue tree.",
                 itemKey = { it.id }
             ) { e, _ ->
                 NeoCard {
@@ -982,7 +982,7 @@ fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
                     try {
                         manager.runNoRetry { AdvancedRepo.setDetectInternet(it, !info.enabled) }
                         diMsg = if (info.enabled) {
-                            "Internet Detect dimatikan."
+                            "Internet Detect dinonaktifkan."
                         } else {
                             "Internet Detect diaktifkan — status per interface muncul " +
                                 "di Dashboard setelah router selesai mendeteksi (beberapa detik)."

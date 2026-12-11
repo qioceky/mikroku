@@ -286,7 +286,7 @@ private fun <T> PollingSection(
             list.isEmpty() -> Text(emptyText, color = Muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list, key = { itemKey(it) }) { entry -> itemContent(entry) }
-                item { Spacer(Modifier.height(8.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
@@ -1013,7 +1013,7 @@ private fun RouteScreen(manager: SessionManager, onBack: () -> Unit) {
             manager = manager, resetKey = "route", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchRoutes(it) },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchRoutes(it) },
-            emptyText = "Tabel rute kosong.",
+            emptyText = "Belum ada rute.",
             itemKey = { it.id }
         ) { e, onChanged ->
             NeoCard {
@@ -1102,7 +1102,7 @@ private fun AddressListScreen(manager: SessionManager, onBack: () -> Unit) {
             manager = manager, resetKey = "addrlist", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchAddressList(it) },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchAddressList(it) },
-            emptyText = "Address list kosong.",
+            emptyText = "Belum ada entri address list.",
             itemKey = { it.id }
         ) { e, onChanged ->
             NeoCard {
@@ -1271,7 +1271,7 @@ private fun ArpScreen(manager: SessionManager, onBack: () -> Unit) {
         PollingCards(
             manager = manager, resetKey = "arp", tick = tick, onChanged = { tick++ },
             fetch = { NetworkRepo.fetchArp(it) },
-            emptyText = "Tabel ARP kosong.",
+            emptyText = "Belum ada entri ARP.",
             itemKey = { it.id },
             fetchWinbox = { id.mikroku.data.WinboxRepos.fetchArp(it) }
         ) { e, onChanged ->
@@ -1887,7 +1887,7 @@ fun PortForwardScreen(manager: SessionManager, onBack: () -> Unit) {
                 Text(it, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
             Spacer(Modifier.height(18.dp))
-            Text("SUDAH DIBUAT WIZARD INI", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Muted)
+            Text("SUDAH DIBUAT PANDU INI", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(8.dp))
             loadError?.let {
                 Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)

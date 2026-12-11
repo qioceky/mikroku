@@ -499,7 +499,7 @@ private fun LoginForm(
         NeoButton("Isi dari QR", fill = CardFill) { onQr() }
         Spacer(Modifier.height(14.dp))
         Text(
-            "Untuk mode API/API-SSL, router harus mengaktifkan service API (Winbox → IP → Services) dan user ber-policy api. Mode WinBox tidak perlu itu. Lihat Panduan untuk langkah lengkapnya.",
+            "Untuk mode API/API-SSL, router harus mengaktifkan service API (WinBox → IP → Services) dan user ber-policy api. Mode WinBox tidak perlu itu. Lihat Panduan untuk langkah lengkapnya.",
             color = Muted, fontSize = 12.sp
         )
     }

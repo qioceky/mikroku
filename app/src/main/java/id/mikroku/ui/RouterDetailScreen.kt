@@ -554,6 +554,12 @@ fun friendlyError(e: Exception): String {
     if (msg.contains("lewat WinBox", ignoreCase = true)) return msg
     if (msg.contains("Sidik jari", ignoreCase = true)) return msg
     if (msg.contains("dari sisi VPS", ignoreCase = true)) return msg
+    // Pesan penyiapan API-SSL mengandung kata SSL — jangan sampai tertelan
+    // cabang TLS di bawah (audit v1.8.4, C3): instruksi "tunggu 1-2 menit"
+    // dan nama service-nya harus sampai ke pengguna apa adanya.
+    if (msg.contains("service api-ssl", ignoreCase = true) ||
+        msg.contains("Siapkan API-SSL", ignoreCase = true) ||
+        msg.contains("api-ssl ke default", ignoreCase = true)) return msg
     if (msg.contains("SSL", ignoreCase = true) || msg.contains("handshake", ignoreCase = true)) {
         return "Jabat tangan TLS (API-SSL) ditolak router. Sambung lewat API 8728, lalu " +
             "jalankan Menu → Alat → Siapkan API-SSL (memasang sertifikat + memulai ulang " +
@@ -566,6 +572,9 @@ fun friendlyError(e: Exception): String {
             msg.contains("Koneksi terputus", ignoreCase = true) ||
             msg.contains("Koneksi ditutup", ignoreCase = true) ->
             "Koneksi ke router terputus"
+        // Timeout WinBox membawa [pid,handler] — berguna untuk diagnosis,
+        // jadi tampilkan apa adanya (audit v1.8.4, C4).
+        msg.contains("WinBox [", ignoreCase = true) -> msg
         msg.contains("timed out", ignoreCase = true) ||
             msg.contains("timeout", ignoreCase = true) ->
             "Router tidak merespons (timeout)"

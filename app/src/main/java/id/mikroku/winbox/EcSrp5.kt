@@ -232,7 +232,7 @@ object EcSrp5 {
         var off = 0
         while (off < n) {
             val r = input.read(buf, off, n - off)
-            if (r < 0) throw ApiException("Koneksi ditutup router di tengah handshake WinBox")
+            if (r < 0) throw ApiException("Koneksi ditutup router di tengah proses login WinBox")
             off += r
         }
         return buf

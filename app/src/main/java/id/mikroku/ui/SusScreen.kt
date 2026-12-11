@@ -123,7 +123,7 @@ fun SusScreen(manager: SessionManager, onBack: () -> Unit) {
                                 Spacer(Modifier.height(8.dp))
                                 if (done) {
                                     Text(
-                                        "Sudah dinonaktifkan/dimatikan.",
+                                        "Sudah dinonaktifkan.",
                                         fontWeight = FontWeight.Bold, fontSize = 12.sp,
                                         color = MikroGreen
                                     )

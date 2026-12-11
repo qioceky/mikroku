@@ -48,6 +48,7 @@ import id.mikroku.api.ApiException
 import id.mikroku.data.CrudRepo
 import id.mikroku.data.DashboardData
 import id.mikroku.data.FileEntry
+import id.mikroku.data.PackageEntry
 import id.mikroku.data.MonitorRepo
 import id.mikroku.data.RouterUserEntry
 import id.mikroku.data.SchedulerEntry
@@ -1175,27 +1176,52 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
 
 @Composable
 private fun PackagesSection(manager: SessionManager, tick: Int) {
-    Column {
-        UpdateSection(manager, tick)
-        Spacer(Modifier.height(14.dp))
-        Text("PAKET TERPASANG", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Muted)
-        Spacer(Modifier.height(8.dp))
-        PollingCards(
-        manager = manager, resetKey = "sys-paket", tick = tick, onChanged = {},
-        fetch = { SystemRepo.fetchPackages(it) },
-        emptyText = "Tidak ada paket terbaca.",
-        itemKey = { it.id }
-    ) { e, _ ->
-        NeoCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(e.name, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                if (e.version.isNotBlank()) {
-                    Text("v${e.version}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    var rows by remember { mutableStateOf<List<PackageEntry>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(manager, tick) {
+        while (isActive) {
+            try {
+                rows = manager.run { SystemRepo.fetchPackages(it) }
+                error = null
+            } catch (e: Exception) {
+                error = friendlyError(e)
+            }
+            delay(10_000)
+        }
+    }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            UpdateSection(manager, tick)
+            Spacer(Modifier.height(14.dp))
+            Text("PAKET TERPASANG", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Muted)
+            Spacer(Modifier.height(8.dp))
+            error?.let {
+                Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+        val list = rows
+        when {
+            list == null -> item {
+                Text(
+                    if (error != null) "Gagal memuat data." else "Memuat…",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            list.isEmpty() -> item { Text("Tidak ada paket terbaca.", color = Muted) }
+            else -> items(list, key = { it.id }) { e ->
+                NeoCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(e.name, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                        if (e.version.isNotBlank()) {
+                            Text("v${e.version}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    StateTags("nonaktif" to e.disabled)
                 }
             }
-            StateTags("nonaktif" to e.disabled)
         }
-        }
+        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 
@@ -1229,7 +1255,7 @@ private fun BackupSection(manager: SessionManager) {
         }
     }
 
-    Column {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
             "Keduanya menyimpan SELURUH konfigurasi router:\n" +
                 "• Backup (.backup) — salinan biner lengkap 1:1, termasuk user & password, " +

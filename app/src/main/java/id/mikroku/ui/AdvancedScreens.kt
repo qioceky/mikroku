@@ -859,7 +859,7 @@ fun QuickSetScreen(manager: SessionManager, onBack: () -> Unit) {
         SectionHeader("QuickSet", onBack) { }
         Spacer(Modifier.height(10.dp))
         Text(
-            "Setup cepat router sebagai AP rumahan (gateway): bridge LAN, WiFi + password, " +
+            "Penyiapan cepat router sebagai AP rumahan (gateway): bridge LAN, WiFi + password, " +
                 "DHCP server, dan NAT — dalam sekali tekan.",
             color = Muted, fontSize = 12.sp
         )
@@ -889,7 +889,7 @@ fun QuickSetScreen(manager: SessionManager, onBack: () -> Unit) {
         } else {
             NeoCard {
                 Text(
-                    "Terapkan setup ini ke router sekarang?",
+                    "Terapkan penyiapan ini ke router sekarang?",
                     fontWeight = FontWeight.Black, fontSize = 14.sp
                 )
                 Spacer(Modifier.height(8.dp))

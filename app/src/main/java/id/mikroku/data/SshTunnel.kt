@@ -65,12 +65,11 @@ object SshTunnel {
     ): SshTunnelHandle {
         val ssh = SSHClient()
         ssh.connectTimeout = 12_000
-        // Tanpa batas baca: terowongan harus hidup selama sesi router,
-        // termasuk saat layar tidak sedang polling.
-        ssh.timeout = 0
-        // Keepalive 30 detik: sesi idle lama (layar tidak polling, NAT
-        // seluler) tidak diputus diam-diam di tengah jalan.
-        try { ssh.connection.keepAlive.keepAliveInterval = 30 } catch (_: Exception) {}
+        // Batas baca 30 detik selama connect/auth saja (C5): bila VPS
+        // menerima TCP lalu diam, auth tidak menggantung selamanya.
+        // Sesudah auth berhasil, batas dikembalikan ke 0 (tanpa batas)
+        // karena terowongan harus hidup selama sesi router.
+        ssh.timeout = 30_000
         val expected = profile.sshTunnelFingerprint
         var learned: String? = null
         var mismatchMessage: String? = null
@@ -120,6 +119,16 @@ object SshTunnel {
             throw ApiException(
                 "Login SSH ke VPS gagal — periksa user dan password SSH di profil router."
             )
+        }
+        // Auth selesai: tanpa batas baca lagi, dan keepalive 30 detik.
+        // Keepalive disetel DI SINI karena objek koneksi sshj baru ada
+        // sesudah connect() — v1.8.2 menyetelnya sebelum connect (nilai
+        // null, NPE ditelan catch) sehingga keepalive tidak pernah aktif.
+        ssh.timeout = 0
+        try {
+            ssh.connection.keepAlive.keepAliveInterval = 30
+        } catch (e: Exception) {
+            android.util.Log.w("MikroKu", "Keepalive SSH gagal disetel", e)
         }
         val serverSocket = ServerSocket()
         try {
