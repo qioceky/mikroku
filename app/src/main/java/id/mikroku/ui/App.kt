@@ -47,6 +47,7 @@ sealed interface Screen {
     data class EditRouter(val profile: RouterProfile?) : Screen
     data class Detail(val profile: RouterProfile) : Screen
     data object Guide : Screen
+    data object RemoteVps : Screen
     data object About : Screen
 }
 
@@ -173,6 +174,7 @@ fun MikroKuApp() {
                         onEditSaved = { screen = Screen.EditRouter(it) },
                         onRefreshSaved = { statuses.clear(); checkStatuses(force = true) },
                         onGuide = { screen = Screen.Guide },
+                        onRemoteVps = { screen = Screen.RemoteVps },
                         onAbout = { screen = Screen.About }
                     )
                 }
@@ -210,6 +212,35 @@ fun MikroKuApp() {
                     }
                 )
                 is Screen.Guide -> GuideScreen(onBack = { screen = Screen.Home })
+                is Screen.RemoteVps -> RemoteVpsScreen(
+                    routers = routers,
+                    onBack = { screen = Screen.Home },
+                    onCreateRemoteProfile = { profile ->
+                        val existing = routers.firstOrNull {
+                            it.viaSshTunnel && it.host == profile.host &&
+                                it.sshHost == profile.sshHost
+                        }
+                        if (existing != null) {
+                            // Sudah ada: jangan duplikat; sidik jari yang baru
+                            // dipelajari tetap disimpan bila belum ada.
+                            if (existing.sshTunnelFingerprint == null &&
+                                profile.sshTunnelFingerprint != null
+                            ) {
+                                persist(routers.map {
+                                    if (it.id == existing.id) {
+                                        it.copy(sshTunnelFingerprint = profile.sshTunnelFingerprint)
+                                    } else {
+                                        it
+                                    }
+                                })
+                            }
+                            false
+                        } else {
+                            upsert(profile)
+                            true
+                        }
+                    }
+                )
                 is Screen.About -> AboutScreen(onBack = { screen = Screen.Home })
             }
             }

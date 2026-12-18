@@ -77,7 +77,9 @@ fun GuideScreen(onBack: () -> Unit) {
             "6", "Akses dari luar jaringan",
             "Jangan pernah membuka port 8291/8728/8729 langsung ke internet. Bila router terjangkau dari VPS milikmu " +
                 "(mis. router dial-in VPN ke VPS), aktifkan Remote via SSH di profil router: MikroKu menyambung SSH ke VPS " +
-                "lalu meneruskan ke alamat router sebagaimana terlihat dari VPS. Alternatif lain: hubungkan HP ke jaringan " +
+                "lalu meneruskan ke alamat router sebagaimana terlihat dari VPS. Belum punya jalur VPN router-ke-VPS? " +
+                "Buka Pandu Remote VPS di Beranda: MikroKu memasang server L2TP/IPsec di VPS milikmu dan membuatkan " +
+                "profil Remote-nya. Alternatif lain: hubungkan HP ke jaringan " +
                 "rumah lewat VPN lalu pakai alamat IP LAN router seperti biasa."
         )
         Spacer(Modifier.height(10.dp))

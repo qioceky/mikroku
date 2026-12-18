@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,7 +75,8 @@ fun HomeScreen(
     onEditSaved: (RouterProfile) -> Unit,
     onRefreshSaved: () -> Unit,
     onGuide: () -> Unit,
-    onAbout: () -> Unit
+    onAbout: () -> Unit,
+    onRemoteVps: () -> Unit
 ) {
     var tab by remember { mutableStateOf(0) } // 0 Masuk, 1 Tersimpan, 2 Ditemukan
 
@@ -250,6 +252,29 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallHeaderButton("Panduan") { onGuide() }
                 SmallHeaderButton("Tentang") { onAbout() }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        // Pintu masuk Pandu Remote VPS: pasang server L2TP/IPsec di VPS
+        // pengguna supaya router terjangkau dari mana saja.
+        NeoCard(onClick = onRemoteVps) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FaIcon(Fa.ROUTE, size = 18.sp, color = Muted)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(
+                        "Pandu Remote VPS",
+                        fontWeight = FontWeight.Black, fontSize = 15.sp
+                    )
+                    Text(
+                        "Pasang L2TP/IPsec di VPS agar MikroTik terjangkau dari mana saja",
+                        color = Muted, fontSize = 12.sp
+                    )
+                }
+                FaIcon(Fa.CHEVRON_RIGHT, size = 14.sp, color = Muted)
             }
         }
         Spacer(Modifier.height(14.dp))
