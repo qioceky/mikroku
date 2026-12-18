@@ -739,221 +739,115 @@ fun QueueScreen(manager: SessionManager, onBack: () -> Unit) {
 
 // ---------------- Tools ----------------
 
+/**
+ * Layar Alat: tiap alat kartunya sendiri supaya bisa dipindai.
+ * Penyiapan (API-SSL + Internet Detect) di atas, lalu Ping/Traceroute,
+ * Bandwidth Test, Wake-on-LAN.
+ */
 @Composable
 fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
-    var target by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var resultTitle by remember { mutableStateOf<String?>(null) }
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
-    var btAddress by remember { mutableStateOf("") }
-    var btDuration by remember { mutableStateOf("5") }
-    var btProtocol by remember { mutableStateOf("tcp") }
-    var btDirection by remember { mutableStateOf("both") }
-    var btRunning by remember { mutableStateOf(false) }
-    var btError by remember { mutableStateOf<String?>(null) }
-    var btResult by remember { mutableStateOf<Map<String, String>?>(null) }
-    val scope = rememberCoroutineScope()
-
-    fun runBtest() {
-        val addr = btAddress.trim()
-        val dur = btDuration.trim().toIntOrNull()?.coerceIn(3, 30) ?: 5
-        if (addr.isBlank() || btRunning) return
-        scope.launch {
-            btRunning = true
-            btError = null
-            btResult = null
-            try {
-                btResult = manager.runNoRetry {
-                    AdvancedRepo.runBandwidthTest(it, addr, dur, btProtocol, btDirection)
-                }
-            } catch (e: Exception) {
-                btError = friendlyError(e)
-            }
-            btRunning = false
-        }
-    }
-
-    fun runTool(pingMode: Boolean) {
-        val addr = target.trim()
-        if (addr.isBlank() || running) return
-        scope.launch {
-            running = true
-            error = null
-            try {
-                val res = manager.run {
-                    if (pingMode) ServiceRepo.ping(it, addr) else ServiceRepo.traceroute(it, addr)
-                }
-                resultTitle = if (pingMode) "Ping ke $addr" else "Traceroute ke $addr"
-                lines = res
-            } catch (e: Exception) {
-                error = friendlyError(e)
-            }
-            running = false
-        }
-    }
-
     Column(Modifier.verticalScroll(rememberScrollState())) {
         SectionHeader("Alat", onBack) { }
         Spacer(Modifier.height(10.dp))
-        Text(
-            "Ping dan traceroute dijalankan DARI router — berguna untuk cek jangkauan dari sisi router. " +
-                "Mungkin perlu policy test pada user API.",
-            color = Muted, fontSize = 12.sp
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            target,
-            { target = it },
-            Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Alamat tujuan (IP / hostname)") }
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NeoButton(
-                "Ping", Modifier.weight(1f),
-                enabled = !running && target.isNotBlank()
-            ) { runTool(true) }
-            NeoButton(
-                "Traceroute", Modifier.weight(1f), fill = CardFill,
-                enabled = !running && target.isNotBlank()
-            ) { runTool(false) }
-        }
+        PenyiapanCard(manager)
         Spacer(Modifier.height(12.dp))
-        if (running) {
-            Text("Menjalankan dari router…", fontWeight = FontWeight.Bold)
+        PingTracerouteCard(manager)
+        Spacer(Modifier.height(12.dp))
+        BandwidthTestCard(manager)
+        Spacer(Modifier.height(12.dp))
+        WakeOnLanCard(manager)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun PenyiapanCard(manager: SessionManager) {
+    val scope = rememberCoroutineScope()
+    var sslBusy by remember { mutableStateOf(false) }
+    var sslMsg by remember { mutableStateOf<String?>(null) }
+    var sslResetConfirm by remember { mutableStateOf(false) }
+    var diInfo by remember { mutableStateOf<id.mikroku.data.DetectInternetInfo?>(null) }
+    var diLoaded by remember { mutableStateOf(false) }
+    var diBusy by remember { mutableStateOf(false) }
+    var diMsg by remember { mutableStateOf<String?>(null) }
+    var diTick by remember { mutableStateOf(0) }
+    LaunchedEffect(manager, diTick) {
+        diInfo = try {
+            manager.run { AdvancedRepo.fetchDetectInternet(it) }
+        } catch (e: Exception) {
+            null
         }
-        error?.let {
-            Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-        if (lines.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            NeoCard {
-                Text(resultTitle ?: "Hasil", fontWeight = FontWeight.Black, fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
-                lines.forEach { line ->
-                    Text(line, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("Bandwidth Test", fontWeight = FontWeight.Black, fontSize = 16.sp)
+        diLoaded = true
+    }
+
+    NeoCard {
+        Text("Penyiapan", fontWeight = FontWeight.Black, fontSize = 16.sp)
+        Spacer(Modifier.height(10.dp))
+        Text("API-SSL (Port 8729)", fontWeight = FontWeight.Black, fontSize = 14.sp)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Tes kecepatan DARI router ke server btest (router MikroTik lain yang " +
-                "bandwidth-server-nya aktif). Perlu policy test.",
+            "Service api-ssl bawaan RouterOS belum punya sertifikat — tanpa itu koneksi " +
+                "API-SSL selalu gagal jabat tangan (handshake). Tombol ini membuat sertifikat " +
+                "self-signed 'mikroku-api' di router, menandatanganinya, memasangnya ke " +
+                "api-ssl, dan mengaktifkannya. Jalankan saat tersambung lewat API 8728; " +
+                "perlu policy write. Kunci 1024-bit dipakai agar cepat dibuat di router " +
+                "kecil — koneksimu tetap diamankan sidik jari sertifikat (TOFU) oleh MikroKu. " +
+                "Bila sempat timeout di router lambat, ketuk lagi: langkah yang sudah beres dilewati.",
             color = Muted, fontSize = 12.sp
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            btAddress, { btAddress = it },
-            Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Alamat server btest") }
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            btDuration, { btDuration = it },
-            Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Durasi (detik, 3–30)") }
-        )
-        Spacer(Modifier.height(8.dp))
-        KindChips(listOf("tcp" to "TCP", "udp" to "UDP"), btProtocol) { btProtocol = it }
-        Spacer(Modifier.height(8.dp))
-        KindChips(
-            listOf("both" to "Dua arah", "transmit" to "Kirim (TX)", "receive" to "Terima (RX)"),
-            btDirection
-        ) { btDirection = it }
-        Spacer(Modifier.height(10.dp))
         NeoButton(
-            "Mulai Bandwidth Test", fill = CardFill,
-            enabled = !btRunning && btAddress.isNotBlank()
-        ) { runBtest() }
-        if (btRunning) {
-            Spacer(Modifier.height(8.dp))
-            Text("Menjalankan tes dari router…", fontWeight = FontWeight.Bold)
-        }
-        btError?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-        btResult?.let { res ->
-            Spacer(Modifier.height(10.dp))
-            NeoCard {
-                Text("Hasil Bandwidth Test", fontWeight = FontWeight.Black, fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
-                val tx = res["tx-total-average"]?.toLongOrNull()
-                val rx = res["rx-total-average"]?.toLongOrNull()
-                Text("TX rata-rata: ${tx?.let { formatBps(it) } ?: (res["tx-total-average"] ?: "-")}", fontSize = 13.sp)
-                Text("RX rata-rata: ${rx?.let { formatBps(it) } ?: (res["rx-total-average"] ?: "-")}", fontSize = 13.sp)
-                res["status"]?.let { Text("Status: $it", color = Muted, fontSize = 11.sp) }
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("Wake-on-LAN", fontWeight = FontWeight.Black, fontSize = 16.sp)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Bangunkan perangkat yang tidur dari router (magic packet). Perangkat tujuan " +
-                "harus mendukung WoL dan terhubung kabel ke jaringan router.",
-            color = Muted, fontSize = 12.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        var wolMac by remember { mutableStateOf("") }
-        var wolIface by remember { mutableStateOf("") }
-        var wolBusy by remember { mutableStateOf(false) }
-        var wolMsg by remember { mutableStateOf<String?>(null) }
-        OutlinedTextField(
-            wolMac, { wolMac = it },
-            Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("MAC address perangkat") },
-            supportingText = { Text("format AA:BB:CC:DD:EE:FF") }
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            wolIface, { wolIface = it },
-            Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Interface (opsional)") },
-            supportingText = { Text("kosong = broadcast ke semua interface") }
-        )
-        Spacer(Modifier.height(10.dp))
-        NeoButton(
-            if (wolBusy) "Mengirim…" else "Bangunkan",
+            if (sslBusy) "Menyiapkan…" else "Siapkan API-SSL",
             fill = CardFill,
-            enabled = !wolBusy && wolMac.isNotBlank()
+            enabled = !sslBusy
         ) {
-            wolBusy = true
-            wolMsg = null
+            sslBusy = true
+            sslMsg = null
             scope.launch {
                 try {
-                    manager.runNoRetry { ServiceRepo.wakeOnLan(it, wolMac.trim(), wolIface.trim()) }
-                    wolMsg = "Magic packet terkirim ke ${wolMac.trim()}."
+                    sslMsg = manager.runNoRetry { AdvancedRepo.setupApiSsl(it) }
                 } catch (e: Exception) {
-                    wolMsg = friendlyError(e)
+                    sslMsg = friendlyError(e)
                 }
-                wolBusy = false
+                sslBusy = false
             }
         }
-        wolMsg?.let {
+        sslMsg?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(18.dp))
-        var diInfo by remember { mutableStateOf<id.mikroku.data.DetectInternetInfo?>(null) }
-        var diLoaded by remember { mutableStateOf(false) }
-        var diBusy by remember { mutableStateOf(false) }
-        var diMsg by remember { mutableStateOf<String?>(null) }
-        var diTick by remember { mutableStateOf(0) }
-        LaunchedEffect(manager, diTick) {
-            diInfo = try {
-                manager.run { AdvancedRepo.fetchDetectInternet(it) }
-            } catch (e: Exception) {
-                null
+        Spacer(Modifier.height(10.dp))
+        NeoButton(
+            when {
+                sslBusy -> "Mengembalikan…"
+                sslResetConfirm -> "Yakin? Ketuk sekali lagi untuk reset"
+                else -> "Kembalikan API-SSL ke Default"
+            },
+            fill = if (sslResetConfirm) MikroRed else CardFill,
+            textColor = if (sslResetConfirm) Color.White else Ink,
+            enabled = !sslBusy
+        ) {
+            if (!sslResetConfirm) {
+                sslResetConfirm = true
+                return@NeoButton
             }
-            diLoaded = true
+            sslResetConfirm = false
+            sslBusy = true
+            sslMsg = null
+            scope.launch {
+                try {
+                    sslMsg = manager.runNoRetry { AdvancedRepo.resetApiSsl(it) }
+                } catch (e: Exception) {
+                    sslMsg = friendlyError(e)
+                }
+                sslBusy = false
+            }
         }
+
         if (diLoaded && diInfo != null) {
             val info = diInfo!!
-            Text("Internet Detect", fontWeight = FontWeight.Black, fontSize = 16.sp)
+            Spacer(Modifier.height(16.dp))
+            Text("Internet Detect", fontWeight = FontWeight.Black, fontSize = 14.sp)
             Spacer(Modifier.height(4.dp))
             Text(
                 "Deteksi otomatis RouterOS: tiap interface dilabeli internet / wan / " +
@@ -998,72 +892,219 @@ fun ToolsScreen(manager: SessionManager, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(it, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
-            Spacer(Modifier.height(18.dp))
         }
-        Text("API-SSL (Port 8729)", fontWeight = FontWeight.Black, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun PingTracerouteCard(manager: SessionManager) {
+    val scope = rememberCoroutineScope()
+    var target by remember { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var resultTitle by remember { mutableStateOf<String?>(null) }
+    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    fun runTool(pingMode: Boolean) {
+        val addr = target.trim()
+        if (addr.isBlank() || running) return
+        scope.launch {
+            running = true
+            error = null
+            try {
+                val res = manager.run {
+                    if (pingMode) ServiceRepo.ping(it, addr) else ServiceRepo.traceroute(it, addr)
+                }
+                resultTitle = if (pingMode) "Ping ke $addr" else "Traceroute ke $addr"
+                lines = res
+            } catch (e: Exception) {
+                error = friendlyError(e)
+            }
+            running = false
+        }
+    }
+
+    NeoCard {
+        Text("Ping & Traceroute", fontWeight = FontWeight.Black, fontSize = 16.sp)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Service api-ssl bawaan RouterOS belum punya sertifikat — tanpa itu koneksi " +
-                "API-SSL selalu gagal jabat tangan (handshake). Tombol ini membuat sertifikat " +
-                "self-signed 'mikroku-api' di router, menandatanganinya, memasangnya ke " +
-                "api-ssl, dan mengaktifkannya. Jalankan saat tersambung lewat API 8728; " +
-                "perlu policy write. Kunci 1024-bit dipakai agar cepat dibuat di router " +
-                "kecil — koneksimu tetap diamankan sidik jari sertifikat (TOFU) oleh MikroKu. " +
-                "Bila sempat timeout di router lambat, ketuk lagi: langkah yang sudah beres dilewati.",
+            "Ping dan traceroute dijalankan DARI router — berguna untuk cek jangkauan dari sisi router. " +
+                "Mungkin perlu policy test pada user API.",
+            color = Muted, fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            target,
+            { target = it },
+            Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Alamat tujuan (IP / hostname)") }
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NeoButton(
+                "Ping", Modifier.weight(1f),
+                enabled = !running && target.isNotBlank()
+            ) { runTool(true) }
+            NeoButton(
+                "Traceroute", Modifier.weight(1f), fill = CardFill,
+                enabled = !running && target.isNotBlank()
+            ) { runTool(false) }
+        }
+        if (running) {
+            Spacer(Modifier.height(12.dp))
+            Text("Menjalankan dari router…", fontWeight = FontWeight.Bold)
+        }
+        error?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        if (lines.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(resultTitle ?: "Hasil", fontWeight = FontWeight.Black, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            lines.forEach { line ->
+                Text(line, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BandwidthTestCard(manager: SessionManager) {
+    val scope = rememberCoroutineScope()
+    var btAddress by remember { mutableStateOf("") }
+    var btDuration by remember { mutableStateOf("5") }
+    var btProtocol by remember { mutableStateOf("tcp") }
+    var btDirection by remember { mutableStateOf("both") }
+    var btRunning by remember { mutableStateOf(false) }
+    var btError by remember { mutableStateOf<String?>(null) }
+    var btResult by remember { mutableStateOf<Map<String, String>?>(null) }
+
+    fun runBtest() {
+        val addr = btAddress.trim()
+        val dur = btDuration.trim().toIntOrNull()?.coerceIn(3, 30) ?: 5
+        if (addr.isBlank() || btRunning) return
+        scope.launch {
+            btRunning = true
+            btError = null
+            btResult = null
+            try {
+                btResult = manager.runNoRetry {
+                    AdvancedRepo.runBandwidthTest(it, addr, dur, btProtocol, btDirection)
+                }
+            } catch (e: Exception) {
+                btError = friendlyError(e)
+            }
+            btRunning = false
+        }
+    }
+
+    NeoCard {
+        Text("Bandwidth Test", fontWeight = FontWeight.Black, fontSize = 16.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Tes kecepatan DARI router ke server btest (router MikroTik lain yang " +
+                "bandwidth-server-nya aktif). Perlu policy test.",
             color = Muted, fontSize = 12.sp
         )
         Spacer(Modifier.height(8.dp))
-        var sslBusy by remember { mutableStateOf(false) }
-        var sslMsg by remember { mutableStateOf<String?>(null) }
+        OutlinedTextField(
+            btAddress, { btAddress = it },
+            Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Alamat server btest") }
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            btDuration, { btDuration = it },
+            Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Durasi (detik, 3–30)") }
+        )
+        Spacer(Modifier.height(8.dp))
+        KindChips(listOf("tcp" to "TCP", "udp" to "UDP"), btProtocol) { btProtocol = it }
+        Spacer(Modifier.height(8.dp))
+        KindChips(
+            listOf("both" to "Dua arah", "transmit" to "Kirim (TX)", "receive" to "Terima (RX)"),
+            btDirection
+        ) { btDirection = it }
+        Spacer(Modifier.height(10.dp))
         NeoButton(
-            if (sslBusy) "Menyiapkan…" else "Siapkan API-SSL",
+            "Mulai Bandwidth Test", fill = CardFill,
+            enabled = !btRunning && btAddress.isNotBlank()
+        ) { runBtest() }
+        if (btRunning) {
+            Spacer(Modifier.height(8.dp))
+            Text("Menjalankan tes dari router…", fontWeight = FontWeight.Bold)
+        }
+        btError?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MikroRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        btResult?.let { res ->
+            Spacer(Modifier.height(10.dp))
+            Text("Hasil Bandwidth Test", fontWeight = FontWeight.Black, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            val tx = res["tx-total-average"]?.toLongOrNull()
+            val rx = res["rx-total-average"]?.toLongOrNull()
+            Text("TX rata-rata: ${tx?.let { formatBps(it) } ?: (res["tx-total-average"] ?: "-")}", fontSize = 13.sp)
+            Text("RX rata-rata: ${rx?.let { formatBps(it) } ?: (res["rx-total-average"] ?: "-")}", fontSize = 13.sp)
+            res["status"]?.let { Text("Status: $it", color = Muted, fontSize = 11.sp) }
+        }
+    }
+}
+
+@Composable
+private fun WakeOnLanCard(manager: SessionManager) {
+    val scope = rememberCoroutineScope()
+    var wolMac by remember { mutableStateOf("") }
+    var wolIface by remember { mutableStateOf("") }
+    var wolBusy by remember { mutableStateOf(false) }
+    var wolMsg by remember { mutableStateOf<String?>(null) }
+
+    NeoCard {
+        Text("Wake-on-LAN", fontWeight = FontWeight.Black, fontSize = 16.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Bangunkan perangkat yang tidur dari router (magic packet). Perangkat tujuan " +
+                "harus mendukung WoL dan terhubung kabel ke jaringan router.",
+            color = Muted, fontSize = 12.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            wolMac, { wolMac = it },
+            Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("MAC address perangkat") },
+            supportingText = { Text("format AA:BB:CC:DD:EE:FF") }
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            wolIface, { wolIface = it },
+            Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Interface (opsional)") },
+            supportingText = { Text("kosong = broadcast ke semua interface") }
+        )
+        Spacer(Modifier.height(10.dp))
+        NeoButton(
+            if (wolBusy) "Mengirim…" else "Bangunkan",
             fill = CardFill,
-            enabled = !sslBusy
+            enabled = !wolBusy && wolMac.isNotBlank()
         ) {
-            sslBusy = true
-            sslMsg = null
+            wolBusy = true
+            wolMsg = null
             scope.launch {
                 try {
-                    sslMsg = manager.runNoRetry { AdvancedRepo.setupApiSsl(it) }
+                    manager.runNoRetry { ServiceRepo.wakeOnLan(it, wolMac.trim(), wolIface.trim()) }
+                    wolMsg = "Magic packet terkirim ke ${wolMac.trim()}."
                 } catch (e: Exception) {
-                    sslMsg = friendlyError(e)
+                    wolMsg = friendlyError(e)
                 }
-                sslBusy = false
+                wolBusy = false
             }
         }
-        sslMsg?.let {
+        wolMsg?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(10.dp))
-        var sslResetConfirm by remember { mutableStateOf(false) }
-        NeoButton(
-            when {
-                sslBusy -> "Mengembalikan…"
-                sslResetConfirm -> "Yakin? Ketuk sekali lagi untuk reset"
-                else -> "Kembalikan API-SSL ke Default"
-            },
-            fill = if (sslResetConfirm) MikroRed else CardFill,
-            textColor = if (sslResetConfirm) Color.White else Ink,
-            enabled = !sslBusy
-        ) {
-            if (!sslResetConfirm) {
-                sslResetConfirm = true
-                return@NeoButton
-            }
-            sslResetConfirm = false
-            sslBusy = true
-            sslMsg = null
-            scope.launch {
-                try {
-                    sslMsg = manager.runNoRetry { AdvancedRepo.resetApiSsl(it) }
-                } catch (e: Exception) {
-                    sslMsg = friendlyError(e)
-                }
-                sslBusy = false
-            }
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
 

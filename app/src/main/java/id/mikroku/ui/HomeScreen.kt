@@ -251,14 +251,16 @@ fun HomeScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallHeaderButton("Panduan") { onGuide() }
-                SmallHeaderButton("Tentang") { onAbout() }
+                SmallHeaderButton("Pengaturan") { onAbout() }
             }
         }
         Spacer(Modifier.height(14.dp))
 
-        // Pintu masuk Pandu Remote VPS: pasang server L2TP/IPsec di VPS
-        // pengguna supaya router terjangkau dari mana saja.
-        NeoCard(onClick = onRemoteVps) {
+        // Pintu masuk Pandu Remote VPS: kartu penuh hanya bila belum ada
+        // profil Remote (penyiapan sekali jalan); sesudah terpasang ia
+        // menyusut jadi baris ramping di bawah isi tab.
+        val hasRemoteProfile = routers.any { it.viaSshTunnel }
+        if (!hasRemoteProfile) NeoCard(onClick = onRemoteVps) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -277,15 +279,21 @@ fun HomeScreen(
                 FaIcon(Fa.CHEVRON_RIGHT, size = 14.sp, color = Muted)
             }
         }
-        Spacer(Modifier.height(14.dp))
+        if (!hasRemoteProfile) Spacer(Modifier.height(14.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A2: padding end 4dp menyamakan tepi kanan tab dengan kartu
+        // (bayangan NeoCard/NeoButton memakan 4dp di kanan).
+        Row(
+            Modifier.padding(end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             HomeTab("MASUK", tab == 0, Modifier.weight(1f)) { tab = 0 }
             HomeTab("TERSIMPAN", tab == 1, Modifier.weight(1f)) { tab = 1 }
             HomeTab("DITEMUKAN", tab == 2, Modifier.weight(1f)) { tab = 2 }
         }
         Spacer(Modifier.height(14.dp))
 
+        Box(Modifier.weight(1f)) {
         when (tab) {
             0 -> NeoCard {
                 LoginForm(
@@ -333,6 +341,25 @@ fun HomeScreen(
                     tab = 0
                 }
             )
+        }
+        }
+
+        if (hasRemoteProfile && tab != 2) {
+            Spacer(Modifier.height(12.dp))
+            NeoCard(onClick = onRemoteVps) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FaIcon(Fa.ROUTE, size = 16.sp, color = Muted)
+                    Text(
+                        "Pandu Remote VPS",
+                        fontWeight = FontWeight.Black, fontSize = 14.sp,
+                        modifier = Modifier.padding(start = 12.dp).weight(1f)
+                    )
+                    FaIcon(Fa.CHEVRON_RIGHT, size = 14.sp, color = Muted)
+                }
+            }
         }
 
         if (qrDialog) {
@@ -610,7 +637,7 @@ private fun SavedTab(
                             groupName.replace("/", "  ›  ").uppercase(),
                             fontWeight = FontWeight.Black, fontSize = 12.sp,
                             color = Muted,
-                            modifier = Modifier.padding(start = (depth * 14).dp, top = 4.dp)
+                            modifier = Modifier.padding(start = (depth * 14).dp, top = 12.dp)
                         )
                     }
                     items(members, key = { it.id }) { profile ->

@@ -49,9 +49,6 @@ private data class MenuItem(val key: String, val icon: String, val title: String
 
 /** Menu fitur dikelompokkan per kategori; ikon Font Awesome. */
 private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
-    "Penyiapan" to listOf(
-        MenuItem("quickset", Fa.BOLT, "QuickSet", "Penyiapan cepat AP rumahan: WiFi, DHCP, NAT")
-    ),
     "Jaringan" to listOf(
         MenuItem("ip", Fa.GLOBE, "Alamat IP", "IP yang terpasang di tiap interface"),
         MenuItem("dhcp", Fa.SERVER, "Server DHCP", "Server DHCP + pool alamat"),
@@ -62,13 +59,16 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("dns", Fa.BOOK, "DNS", "Server DNS, entri statis, dan cache"),
         MenuItem("route", Fa.ROUTE, "Routing", "Tabel rute router"),
         MenuItem("arp", Fa.ARROWS_LR, "Tabel ARP", "Pasangan IP ↔ MAC di jaringan lokal"),
-        MenuItem("neighbor", Fa.EYE, "Neighbors", "Perangkat MikroTik lain yang terdeteksi")
+        MenuItem("neighbor", Fa.EYE, "Neighbors", "Perangkat MikroTik lain yang terdeteksi"),
+        MenuItem("wireless", Fa.TOWER, "Wireless", "SSID, mode, dan perangkat terhubung"),
+        MenuItem("bridge", Fa.SITEMAP, "Bridge", "Bridge dan port-portnya"),
+        MenuItem("vlan", Fa.TAGS, "VLAN", "Interface VLAN 802.1Q"),
+        MenuItem("koneksi", Fa.DIAGRAM, "Koneksi Aktif", "Koneksi yang sedang lewat router")
     ),
     "Keamanan" to listOf(
         MenuItem("firewall", Fa.SHIELD, "Firewall", "Filter + NAT — lihat + ubah"),
         MenuItem("portforward", Fa.RIGHT_LEFT, "Port Forwarding", "Teruskan port publik ke perangkat LAN (pandu)"),
         MenuItem("addrlist", Fa.ADDRESS_BOOK, "Address List", "Daftar alamat untuk firewall"),
-        MenuItem("koneksi", Fa.DIAGRAM, "Koneksi Aktif", "Koneksi yang sedang lewat router"),
         MenuItem("service", Fa.BELL, "IP Service", "Service router: api, winbox, www, ssh"),
         MenuItem("serviceport", Fa.ETHERNET, "Service Port", "Pembantu NAT per protokol: ftp, sip, pptp, dll"),
         MenuItem("sus", Fa.BUG, "SUS — Cek Kompromi", "Pindai indikasi router terkompromi (heuristik)")
@@ -78,16 +78,14 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("kidcontrol", Fa.CHILD, "Kid Control", "Jadwal internet anak, jeda, batas kecepatan"),
         MenuItem("pppoe", Fa.PLUG, "PPPoE", "Secret PPP + sesi aktif"),
         MenuItem("queue", Fa.LIST_OL, "Queue", "Simple queue + queue tree"),
-        MenuItem("queuetype", Fa.LAYER_GROUP, "Tipe Antrean", "Jenis antrean: sfq, pcq, pfifo, red"),
-        MenuItem("wireless", Fa.TOWER, "Wireless", "SSID, mode, dan perangkat terhubung"),
-        MenuItem("bridge", Fa.SITEMAP, "Bridge", "Bridge dan port-portnya"),
-        MenuItem("vlan", Fa.TAGS, "VLAN", "Interface VLAN 802.1Q")
+        MenuItem("queuetype", Fa.LAYER_GROUP, "Tipe Antrean", "Jenis antrean: sfq, pcq, pfifo, red")
     ),
     "Sistem & Alat" to listOf(
         MenuItem("sistem", Fa.GEAR, "Sistem", "User, scheduler, script, log, file, backup"),
-        MenuItem("logging", Fa.FILE_LINES, "Logging", "Action + rule pencatatan log router"),
+        MenuItem("logging", Fa.FILE_LINES, "Aturan Logging", "Action + rule pencatatan log (isi log: Sistem → Log)"),
         MenuItem("tools", Fa.WRENCH, "Alat", "Ping, traceroute, bandwidth test, WoL"),
-        MenuItem("konsol", Fa.TERMINAL, "Konsol API", "Jalankan perintah API mentah")
+        MenuItem("konsol", Fa.TERMINAL, "Konsol API", "Jalankan perintah API mentah"),
+        MenuItem("quickset", Fa.BOLT, "QuickSet", "Penyiapan cepat AP rumahan: WiFi, DHCP, NAT")
     )
 )
 

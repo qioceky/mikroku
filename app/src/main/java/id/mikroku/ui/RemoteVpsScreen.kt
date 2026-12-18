@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ import id.mikroku.data.ConnMethod
 import id.mikroku.data.RemoteVpsRepo
 import id.mikroku.data.RouterProfile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -99,6 +101,24 @@ fun RemoteVpsScreen(
     var applyTargetId by remember { mutableStateOf<String?>(null) }
     var applyResult by remember { mutableStateOf<String?>(null) }
     var profileAttempted by remember { mutableStateOf(false) }
+    var infoExpanded by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+
+    // Keadaan terpasang: profil Remote sudah ada → Cek Status jadi aksi
+    // utama, penjelasan+peringatan menyusut (B2+B3).
+    val alreadySetup = existingRemote != null
+
+    // B1: error tampil di atas → gulir ke atas; hasil lahir di bawah →
+    // gulir ke kartu hasil sesudah Pasang/Cek Status selesai.
+    LaunchedEffect(error) {
+        if (error != null) scrollState.animateScrollTo(0)
+    }
+    LaunchedEffect(credentials, status) {
+        if (credentials != null || status != null) {
+            delay(80) // beri waktu kartu hasil terkomposisi
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
 
     val localProfiles = routers.filter { !it.viaSshTunnel }
     val applyTarget = localProfiles.firstOrNull { it.id == applyTargetId }
@@ -240,23 +260,8 @@ fun RemoteVpsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Pandu Remote VPS", fontSize = 22.sp, fontWeight = FontWeight.Black)
-            PanduIconButton(Fa.ARROW_LEFT, "Kembali") { onBack() }
-        }
-        Spacer(Modifier.height(14.dp))
-
-        Column(
-            Modifier
-                .weight(1f)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-        ) {
+    @Composable
+    fun InfoCards() {
             NeoCard {
                 Text(
                     "Akses MikroTik dari mana saja lewat VPS milikmu",
@@ -289,8 +294,10 @@ fun RemoteVpsScreen(
                     fontSize = 12.sp, color = Color(0xFF161616)
                 )
             }
-            Spacer(Modifier.height(12.dp))
+    }
 
+    @Composable
+    fun FormCard() {
             NeoCard {
                 Text("VPS", fontWeight = FontWeight.Black, fontSize = 15.sp)
                 Spacer(Modifier.height(10.dp))
@@ -328,19 +335,96 @@ fun RemoteVpsScreen(
                     onTrailing = { passwordVisible = !passwordVisible }
                 )
                 Spacer(Modifier.height(2.dp))
-                PanduButton(
-                    text = if (busy == "pasang") "Memasang…" else "Pasang di VPS",
-                    fill = MikroYellow, textColor = Color(0xFF161616),
-                    enabled = busy == null
-                ) {
-                    if (validateForm()) confirmInstall = true
+                if (alreadySetup) {
+                    PanduButton(
+                        text = if (busy == "status") "Mengecek…" else "Cek Status Remote",
+                        fill = MikroYellow, textColor = Color(0xFF161616),
+                        enabled = busy == null
+                    ) { runStatus() }
+                    Spacer(Modifier.height(10.dp))
+                    PanduButton(
+                        text = if (busy == "pasang") "Memasang…" else "Pasang Ulang",
+                        fill = CardFill, textColor = Ink,
+                        enabled = busy == null
+                    ) {
+                        if (validateForm()) confirmInstall = true
+                    }
+                } else {
+                    PanduButton(
+                        text = if (busy == "pasang") "Memasang…" else "Pasang di VPS",
+                        fill = MikroYellow, textColor = Color(0xFF161616),
+                        enabled = busy == null
+                    ) {
+                        if (validateForm()) confirmInstall = true
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    PanduButton(
+                        text = if (busy == "status") "Mengecek…" else "Cek Status Remote",
+                        fill = CardFill, textColor = Ink,
+                        enabled = busy == null
+                    ) { runStatus() }
                 }
-                Spacer(Modifier.height(10.dp))
-                PanduButton(
-                    text = if (busy == "status") "Mengecek…" else "Cek Status Remote",
-                    fill = CardFill, textColor = Ink,
-                    enabled = busy == null
-                ) { runStatus() }
+            }
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Pandu Remote VPS", fontSize = 22.sp, fontWeight = FontWeight.Black)
+            PanduIconButton(Fa.ARROW_LEFT, "Kembali") { onBack() }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        Column(
+            Modifier
+                .weight(1f)
+                .imePadding()
+                .verticalScroll(scrollState)
+        ) {
+            error?.let { err ->
+                NeoCard(fill = MikroRed) {
+                    Text(
+                        err, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFF161616)
+                    )
+                }
+            }
+            note?.let { n ->
+                NeoCard(fill = MikroBlue) {
+                    Text(n, fontSize = 13.sp)
+                }
+            }
+            if (error != null || note != null) Spacer(Modifier.height(12.dp))
+            if (alreadySetup) {
+                FormCard()
+                Spacer(Modifier.height(12.dp))
+                NeoCard(onClick = { infoExpanded = !infoExpanded }) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Tentang Pandu & peringatan pemasangan",
+                            fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            if (infoExpanded) "Tutup" else "Buka",
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Muted
+                        )
+                    }
+                }
+                if (infoExpanded) {
+                    Spacer(Modifier.height(12.dp))
+                    InfoCards()
+                }
+            } else {
+                InfoCards()
+                Spacer(Modifier.height(12.dp))
+                FormCard()
             }
 
             if (busy == "pasang" || progressLines.isNotEmpty()) {
@@ -419,18 +503,10 @@ fun RemoteVpsScreen(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            PanduButton(
-                                text = if (credsVisible) "Tutup" else "Lihat",
-                                fill = CardFill, textColor = Ink, enabled = true
-                            ) { credsVisible = !credsVisible }
-                        }
-                        Box(Modifier.weight(1f)) {
-                            PanduButton(
-                                text = "Salin", fill = CardFill, textColor = Ink,
-                                enabled = true
-                            ) {
+                    PanduButton(
+                        text = "Salin Perintah", fill = MikroYellow,
+                        textColor = Color(0xFF161616), enabled = true
+                    ) {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
                                     as ClipboardManager
                                 cm.setPrimaryClip(
@@ -439,8 +515,15 @@ fun RemoteVpsScreen(
                                         creds.mikrotikCommand(host.trim())
                                     )
                                 )
-                                note = "Perintah tersalin — tempel di WinBox → New Terminal."
-                            }
+                        note = "Perintah tersalin — tempel di WinBox → New Terminal."
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            PanduButton(
+                                text = if (credsVisible) "Tutup" else "Lihat",
+                                fill = CardFill, textColor = Ink, enabled = true
+                            ) { credsVisible = !credsVisible }
                         }
                         Box(Modifier.weight(1f)) {
                             PanduButton(
@@ -483,7 +566,15 @@ fun RemoteVpsScreen(
                             fontSize = 12.sp, color = Muted
                         )
                     } else {
-                        localProfiles.forEach { profile ->
+                        if (localProfiles.any { it.connMethod == ConnMethod.WINBOX }) {
+                            Text(
+                                "Profil WinBox tidak bisa dipilih: terapkan langsung " +
+                                    "belum bisa lewat WinBox, pakai Salin perintah di atas.",
+                                fontSize = 11.sp, color = Muted
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        localProfiles.forEachIndexed { index, profile ->
                             val isWinbox = profile.connMethod == ConnMethod.WINBOX
                             val selected = profile.id == applyTargetId
                             Row(
@@ -516,10 +607,6 @@ fun RemoteVpsScreen(
                                             ConnMethod.WINBOX -> "WinBox"
                                             ConnMethod.API_SSL -> "API-SSL"
                                             ConnMethod.API -> "API"
-                                        } + if (isWinbox) {
-                                            " — terapkan langsung belum bisa lewat WinBox, pakai Salin perintah"
-                                        } else {
-                                            ""
                                         },
                                         fontSize = 11.sp,
                                         color = if (selected) Color(0xFF161616) else Muted
@@ -532,8 +619,11 @@ fun RemoteVpsScreen(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            if (index < localProfiles.lastIndex) {
+                                Spacer(Modifier.height(8.dp))
+                            }
                         }
+                        Spacer(Modifier.height(10.dp))
                         PanduButton(
                             text = if (busy == "terapkan") "Menerapkan…"
                             else "Terapkan ke Router Terpilih",
@@ -548,21 +638,6 @@ fun RemoteVpsScreen(
                 }
             }
 
-            error?.let { err ->
-                Spacer(Modifier.height(12.dp))
-                NeoCard(fill = MikroRed) {
-                    Text(
-                        err, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                        color = Color(0xFF161616)
-                    )
-                }
-            }
-            note?.let { n ->
-                Spacer(Modifier.height(12.dp))
-                NeoCard(fill = MikroBlue) {
-                    Text(n, fontSize = 13.sp)
-                }
-            }
             Spacer(Modifier.height(24.dp))
         }
     }

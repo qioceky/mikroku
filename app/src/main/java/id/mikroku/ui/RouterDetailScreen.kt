@@ -370,7 +370,7 @@ private fun DashboardTab(manager: SessionManager, profile: RouterProfile) {
             Spacer(Modifier.height(2.dp))
             rebootMsg?.let { Text(it, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
             if (!confirmReboot) {
-                NeoButton("Reboot Router", fill = MikroRed, textColor = Color.White) { confirmReboot = true }
+                NeoButton("Reboot Router", fill = CardFill, textColor = MikroRed) { confirmReboot = true }
             } else {
                 NeoCard(fill = MikroRed) {
                     Text(

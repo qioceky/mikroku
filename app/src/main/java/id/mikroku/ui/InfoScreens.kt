@@ -118,29 +118,10 @@ fun AboutScreen(onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Tentang", fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Text("Pengaturan", fontSize = 22.sp, fontWeight = FontWeight.Black)
             NeoIconButton(Fa.ARROW_LEFT) { onBack() }
         }
         Spacer(Modifier.height(14.dp))
-
-        NeoCard {
-            Text("MikroKu", fontWeight = FontWeight.Black, fontSize = 18.sp)
-            Text("Versi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Panel admin MikroTik RouterOS v6 dari HP: monitoring, admin penuh setara WinBox harian, " +
-                    "transfer file SFTP, QuickSet, sampai backup otomatis ke HP. " +
-                    "Tanpa iklan, tanpa analitik, tanpa server tengah — HP tersambung langsung ke router kamu dan kredensial tersimpan terenkripsi di HP.",
-                fontSize = 13.sp
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Ikon: Font Awesome Free 6.5.2 (lisensi CC BY 4.0, fontawesome.com). " +
-                    "Kode QR: ZXing (Apache License 2.0).",
-                color = Muted, fontSize = 11.sp
-            )
-        }
-        Spacer(Modifier.height(12.dp))
 
         NeoCard {
             Text("Tema Aplikasi", fontWeight = FontWeight.Black, fontSize = 15.sp)
@@ -175,6 +156,25 @@ fun AboutScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(12.dp))
 
         NeoCard {
+            Text("MikroKu", fontWeight = FontWeight.Black, fontSize = 18.sp)
+            Text("Versi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Panel admin MikroTik RouterOS v6 dari HP: monitoring, admin penuh setara WinBox harian, " +
+                    "transfer file SFTP, QuickSet, sampai backup otomatis ke HP. " +
+                    "Tanpa iklan, tanpa analitik, tanpa server tengah — HP tersambung langsung ke router kamu dan kredensial tersimpan terenkripsi di HP.",
+                fontSize = 13.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Ikon: Font Awesome Free 6.5.2 (lisensi CC BY 4.0, fontawesome.com). " +
+                    "Kode QR: ZXing (Apache License 2.0).",
+                color = Muted, fontSize = 11.sp
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        NeoCard {
             Text("Log crash terakhir", fontWeight = FontWeight.Black, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
             val log = crashLog
@@ -202,7 +202,7 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 /**
- * Kartu Kunci Aplikasi di Tentang: pasang/ganti/nonaktifkan PIN master.
+ * Kartu Kunci Aplikasi di Pengaturan: pasang/ganti/nonaktifkan PIN master.
  * Membuka kunci bisa pakai PIN atau sidik jari (di layar kunci).
  */
 @Composable

@@ -73,14 +73,14 @@ fun SystemScreen(manager: SessionManager, onBack: () -> Unit) {
         KindChips(
             listOf(
                 "identitas" to "Identitas",
-                "user" to "User",
-                "grup" to "Grup",
-                "scheduler" to "Scheduler",
-                "script" to "Script",
-                "log" to "Log",
                 "file" to "File",
                 "backup" to "Backup",
-                "paket" to "Paket"
+                "log" to "Log",
+                "user" to "User",
+                "grup" to "Grup",
+                "paket" to "Paket",
+                "scheduler" to "Scheduler",
+                "script" to "Script"
             ),
             kind
         ) { kind = it }
