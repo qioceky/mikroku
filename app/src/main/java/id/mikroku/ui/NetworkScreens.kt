@@ -85,6 +85,7 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
         MenuItem("logging", Fa.FILE_LINES, "Aturan Logging", "Action + rule pencatatan log (isi log: Sistem → Log)"),
         MenuItem("tools", Fa.WRENCH, "Alat", "Ping, traceroute, bandwidth test, WoL"),
         MenuItem("konsol", Fa.TERMINAL, "Konsol API", "Jalankan perintah API mentah"),
+        MenuItem("terminal", Fa.TERMINAL, "Terminal", "CLI RouterOS asli lewat WinBox"),
         MenuItem("quickset", Fa.BOLT, "QuickSet", "Penyiapan cepat AP rumahan: WiFi, DHCP, NAT")
     )
 )
@@ -215,6 +216,7 @@ fun NetworkSectionScreen(section: String, manager: SessionManager, onBack: () ->
         "sus" -> SusScreen(manager, onBack)
         "neighbor" -> NeighborScreen(manager, onBack)
         "konsol" -> ConsoleScreen(manager, onBack)
+        "terminal" -> TerminalScreen(manager, onBack)
         "quickset" -> QuickSetScreen(manager, onBack)
         else -> IpAddressScreen(manager, onBack)
     }

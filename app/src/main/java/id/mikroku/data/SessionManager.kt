@@ -53,6 +53,25 @@ class SessionManager(
     suspend fun winboxClient(): WinboxClient =
         ensure().winbox ?: throw ApiException("Profil ini tidak memakai metode WinBox")
 
+    /**
+     * Buka sesi Terminal WinBox (koneksi tersendiri, lihat
+     * MonitorRepo.openTerminalSession). Sidik jari VPS yang dipelajari
+     * dicatat seperti sesi data. Pemanggil wajib menutup sesinya.
+     */
+    suspend fun openTerminal(cols: Int, rows: Int): MonitorRepo.TerminalSession {
+        var effective = profile
+        val tfp = learnedSshTunnelFingerprint
+        if (tfp != null && effective.sshTunnelFingerprint == null)
+            effective = effective.copy(sshTunnelFingerprint = tfp)
+        val s = MonitorRepo.openTerminalSession(effective, cols, rows)
+        val newTunnelFp = s.sshTunnelFingerprint
+        if (newTunnelFp != null && learnedSshTunnelFingerprint == null) {
+            learnedSshTunnelFingerprint = newTunnelFp
+            onSshTunnelFingerprintLearned(newTunnelFp)
+        }
+        return s
+    }
+
     /** Profil koneksi — dipakai transfer file SFTP (kredensial yang sama). */
     fun connectionProfile(): RouterProfile = profile
 

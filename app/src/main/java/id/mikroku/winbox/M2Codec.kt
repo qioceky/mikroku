@@ -187,6 +187,17 @@ object M2Codec {
         }
     }
 
+    /** Pesan M2 tertanam (0x29/0x28): isi diawali header "M2". */
+    fun encEmbeddedMsg(key: Int, innerEntries: ByteArray): ByteArray {
+        val d = "M2".toByteArray(Charsets.US_ASCII) + innerEntries
+        return if (d.size < 256) {
+            kh(key) + byteArrayOf(0x29, d.size.toByte()) + d
+        } else {
+            val b = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(d.size.toShort())
+            kh(key) + byteArrayOf(0x28) + b.array() + d
+        }
+    }
+
     /** Array string (0xA0): dipakai mis. topics logging rule. */
     fun encStrArray(key: Int, values: List<String>): ByteArray {
         val parts = values.map { s ->

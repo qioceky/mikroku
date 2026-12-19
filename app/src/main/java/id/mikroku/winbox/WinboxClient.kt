@@ -151,6 +151,36 @@ class WinboxClient private constructor(
         return reqid
     }
 
+    // ------------------------------------------------------------------
+    // Akses M2 mentah untuk sesi Terminal (mepty). Terminal memakai
+    // koneksi WinBox tersendiri, jadi antrian pending di sini hanya
+    // berisi pesan terminal — tidak bercampur balasan query data.
+    // ------------------------------------------------------------------
+
+    /** source_id hasil adoption [13,4] — pengirim semua pesan M2. */
+    val sourceIdValue: Int get() = sourceId
+
+    fun nextReqId(): Int = nextReqid()
+
+    /** Kirim satu pesan M2 utuh (tanpa menunggu balasan). */
+    fun sendM2(body: ByteArray) {
+        val k = keys ?: throw ApiException("Sesi WinBox belum login")
+        output.write(encryptFrame(k, "M2".toByteArray(Charsets.US_ASCII) + body, ByteArray(16).also { random.nextBytes(it) }))
+        output.flush()
+    }
+
+    /**
+     * Ambil pesan M2 yang sudah tiba; menunggu paling lama [timeoutMs]
+     * untuk data baru. Daftar kosong berarti belum ada pesan.
+     * Melempar ApiException bila koneksi ditutup router.
+     */
+    fun pollM2(timeoutMs: Long): List<M2Row> {
+        if (pending.isEmpty()) recvMessages(timeoutMs)
+        val out = ArrayList<M2Row>(pending.size)
+        while (pending.isNotEmpty()) out.add(M2Row(M2Codec.parse(pending.removeFirst())))
+        return out
+    }
+
     /** Baca socket sekali; ekstrak semua frame utuh ke antrian pending. */
     private fun recvMessages(timeoutMs: Long) {
         val k = keys ?: return

@@ -4,6 +4,7 @@ import id.mikroku.api.ApiException
 import id.mikroku.api.ApiTrapException
 import id.mikroku.api.MikrotikClient
 import id.mikroku.winbox.WinboxClient
+import id.mikroku.winbox.WinboxTerminal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -57,6 +58,54 @@ class RouterSession(
 }
 
 object MonitorRepo {
+
+    /**
+     * Sesi Terminal WinBox: koneksi 8291 tersendiri (termasuk
+     * terowongan SSH tersendiri bila profil Remote via SSH) agar
+     * output terminal asinkron tidak bercampur sesi data.
+     */
+    class TerminalSession(
+        val terminal: WinboxTerminal,
+        val sshTunnelFingerprint: String? = null,
+        private val tunnel: SshTunnelHandle? = null
+    ) : AutoCloseable {
+        override fun close() {
+            terminal.close()
+            tunnel?.close()
+        }
+    }
+
+    suspend fun openTerminalSession(
+        profile: RouterProfile,
+        cols: Int,
+        rows: Int
+    ): TerminalSession = withContext(Dispatchers.IO) {
+        if (profile.connMethod != ConnMethod.WINBOX) {
+            throw ApiException(
+                "Terminal hanya tersedia lewat metode WinBox — profil ini memakai " +
+                    "API/API-SSL, gunakan Konsol API untuk perintah mentah."
+            )
+        }
+        val tunnel = if (profile.viaSshTunnel) SshTunnel.open(profile) else null
+        val connectHost = if (tunnel != null) "127.0.0.1" else profile.host
+        val connectPort = tunnel?.localPort ?: profile.port
+        try {
+            val wc = WinboxClient.connect(connectHost, connectPort)
+            val terminal = WinboxTerminal(wc, profile.password)
+            try {
+                wc.login(profile.username, profile.password)
+                terminal.open(cols, rows)
+            } catch (e: Exception) {
+                terminal.close()
+                throw e
+            }
+            TerminalSession(terminal, tunnel?.learnedFingerprint, tunnel)
+        } catch (e: Exception) {
+            tunnel?.close()
+            if (tunnel != null) throw stagedTunnelError(profile, e)
+            throw e
+        }
+    }
 
     suspend fun openSession(profile: RouterProfile): RouterSession = withContext(Dispatchers.IO) {
         // Remote via SSH: buka terowongan ke VPS dulu, lalu sambung ke
