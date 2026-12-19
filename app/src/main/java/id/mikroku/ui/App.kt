@@ -215,6 +215,17 @@ fun MikroKuApp() {
                 is Screen.RemoteVps -> RemoteVpsScreen(
                     routers = routers,
                     onBack = { screen = Screen.Home },
+                    onDeleteRemoteProfile = { sshHost ->
+                        val updated = routers.filterNot {
+                            it.viaSshTunnel && it.sshHost == sshHost
+                        }
+                        if (updated.size != routers.size) {
+                            persist(updated)
+                            true
+                        } else {
+                            false
+                        }
+                    },
                     onCreateRemoteProfile = { profile ->
                         val existing = routers.firstOrNull {
                             it.viaSshTunnel && it.host == profile.host &&

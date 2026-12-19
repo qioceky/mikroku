@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -74,7 +75,8 @@ import kotlinx.coroutines.withContext
 fun RemoteVpsScreen(
     routers: List<RouterProfile>,
     onBack: () -> Unit,
-    onCreateRemoteProfile: (RouterProfile) -> Boolean
+    onCreateRemoteProfile: (RouterProfile) -> Boolean,
+    onDeleteRemoteProfile: (String) -> Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -97,6 +99,15 @@ fun RemoteVpsScreen(
     var learnedFingerprint by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<RemoteVpsRepo.VpsStatus?>(null) }
     var confirmInstall by remember { mutableStateOf(false) }
+    var confirmUninstall by remember { mutableStateOf(false) }
+    var confirmRemoveRouter by remember { mutableStateOf(false) }
+    var removePackages by remember { mutableStateOf(false) }
+    // Bawaan mati: menghapus profil menghilangkan kredensial tersimpan,
+    // jadi harus pilihan sadar pengguna, bukan bawaan.
+    var deleteProfileOpt by remember { mutableStateOf(false) }
+    val reportLines = remember { mutableStateListOf<Pair<Boolean, String>>() }
+    var routerRemovalPending by remember { mutableStateOf(false) }
+    var setupDone by remember { mutableStateOf(existingRemote != null) }
     var confirmApply by remember { mutableStateOf(false) }
     var applyTargetId by remember { mutableStateOf<String?>(null) }
     var applyResult by remember { mutableStateOf<String?>(null) }
@@ -105,8 +116,9 @@ fun RemoteVpsScreen(
     val scrollState = rememberScrollState()
 
     // Keadaan terpasang: profil Remote sudah ada → Cek Status jadi aksi
-    // utama, penjelasan+peringatan menyusut (B2+B3).
-    val alreadySetup = existingRemote != null
+    // utama, penjelasan+peringatan menyusut (B2+B3). Sesudah uninstall
+    // sukses kembali ke keadaan belum terpasang tanpa keluar layar.
+    val alreadySetup = setupDone
 
     // B1: error tampil di atas → gulir ke atas; hasil lahir di bawah →
     // gulir ke kartu hasil sesudah Pasang/Cek Status selesai.
@@ -116,6 +128,12 @@ fun RemoteVpsScreen(
     LaunchedEffect(credentials, status) {
         if (credentials != null || status != null) {
             delay(80) // beri waktu kartu hasil terkomposisi
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+    LaunchedEffect(reportLines.size, routerRemovalPending) {
+        if (reportLines.isNotEmpty() || routerRemovalPending) {
+            delay(80)
             scrollState.animateScrollTo(scrollState.maxValue)
         }
     }
@@ -161,6 +179,7 @@ fun RemoteVpsScreen(
             sshTunnelFingerprint = learnedFingerprint ?: expectedFingerprint()
         )
         val created = onCreateRemoteProfile(profile)
+        setupDone = true
         note = if (created) {
             "Profil \"Remote via VPS\" dibuat di tab TERSIMPAN (WinBox ke " +
                 "${RemoteVpsRepo.ROUTER_TUNNEL_IP} lewat SSH). " +
@@ -260,6 +279,95 @@ fun RemoteVpsScreen(
         }
     }
 
+    fun runUninstall() {
+        if (!validateForm()) return
+        busy = "uninstall"
+        error = null
+        note = null
+        applyResult = null
+        reportLines.clear()
+        routerRemovalPending = false
+        progressLines.clear()
+        stage = "Menyambung SSH ke VPS…"
+        scope.launch {
+            try {
+                val scriptBytes = withContext(Dispatchers.IO) {
+                    context.assets.open("remote-vps/uninstall-l2tp-vps.sh")
+                        .use { it.readBytes() }
+                }
+                val result = RemoteVpsRepo.uninstall(
+                    host = host,
+                    port = port.toIntOrNull() ?: 22,
+                    username = user,
+                    password = password,
+                    expectedFingerprint = expectedFingerprint(),
+                    scriptBytes = scriptBytes,
+                    removePackages = removePackages
+                ) { line ->
+                    scope.launch(Dispatchers.Main) {
+                        if (progressLines.size < 300) progressLines.add(line)
+                        stage = stageLabel(line) ?: stage
+                    }
+                }
+                if (result.learnedFingerprint != null) {
+                    learnedFingerprint = result.learnedFingerprint
+                }
+                reportLines.add(
+                    true to "VPS: server L2TP/IPsec di-uninstall — layanan mati, " +
+                        "aturan firewall dan konfigurasi dihapus, port UDP " +
+                        "500/4500/1701 tertutup."
+                )
+                result.backupDir?.let { dir ->
+                    reportLines.add(true to "Konfigurasi lama dibackup ke $dir di VPS.")
+                }
+                if (removePackages) {
+                    reportLines.add(
+                        true to "Paket strongswan + xl2tpd dicopot dari VPS (ppp tetap)."
+                    )
+                }
+                credentials = null
+                credsVisible = false
+                status = null
+                if (deleteProfileOpt) {
+                    val deleted = onDeleteRemoteProfile(host.trim())
+                    reportLines.add(
+                        deleted to if (deleted) {
+                            "Profil Remote untuk VPS ini dihapus dari aplikasi."
+                        } else {
+                            "Profil Remote untuk VPS ini tidak ditemukan di aplikasi."
+                        }
+                    )
+                }
+                setupDone = false
+                profileAttempted = false
+                routerRemovalPending = true
+                stage = "Uninstall selesai"
+            } catch (e: Exception) {
+                error = friendlyError(e)
+                stage = null
+            } finally {
+                busy = null
+            }
+        }
+    }
+
+    fun runRemoveRouter() {
+        val target = applyTarget ?: return
+        busy = "hapusRouter"
+        error = null
+        scope.launch {
+            try {
+                val result = RemoteVpsRepo.removeFromRouter(target)
+                reportLines.add(true to "Router: $result")
+                routerRemovalPending = false
+            } catch (e: Exception) {
+                error = friendlyError(e)
+            } finally {
+                busy = null
+            }
+        }
+    }
+
     @Composable
     fun InfoCards() {
             NeoCard {
@@ -349,6 +457,15 @@ fun RemoteVpsScreen(
                     ) {
                         if (validateForm()) confirmInstall = true
                     }
+                    Spacer(Modifier.height(10.dp))
+                    PanduButton(
+                        text = if (busy == "uninstall") "Meng-uninstall…"
+                        else "Uninstall dari VPS",
+                        fill = CardFill, textColor = MikroRed,
+                        enabled = busy == null
+                    ) {
+                        if (validateForm()) confirmUninstall = true
+                    }
                 } else {
                     PanduButton(
                         text = if (busy == "pasang") "Memasang…" else "Pasang di VPS",
@@ -427,11 +544,11 @@ fun RemoteVpsScreen(
                 FormCard()
             }
 
-            if (busy == "pasang" || progressLines.isNotEmpty()) {
+            if (busy == "pasang" || busy == "uninstall" || progressLines.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 NeoCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (busy == "pasang") {
+                        if (busy == "pasang" || busy == "uninstall") {
                             CircularProgressIndicator(
                                 Modifier.size(18.dp), color = Ink, strokeWidth = 2.5.dp
                             )
@@ -638,6 +755,136 @@ fun RemoteVpsScreen(
                 }
             }
 
+            if (reportLines.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                NeoCard {
+                    Text(
+                        "Hasil Uninstall",
+                        fontWeight = FontWeight.Black, fontSize = 15.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    reportLines.forEach { (ok, text) ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StatusDot(ok, Modifier.padding(end = 8.dp))
+                            Text(text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            if (routerRemovalPending) {
+                Spacer(Modifier.height(12.dp))
+                NeoCard {
+                    Text(
+                        "Hapus juga dari router?",
+                        fontWeight = FontWeight.Black, fontSize = 15.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Interface \"${RemoteVpsRepo.L2TP_NAME}\" dan aturan firewall " +
+                            "\"remote via VPS\" di router tujuan tidak ikut terhapus " +
+                            "dari sisi VPS. Hapus sekarang lewat profil router lokal " +
+                            "metode API/API-SSL, atau manual di WinBox: PPP → Interface " +
+                            "→ \"${RemoteVpsRepo.L2TP_NAME}\", dan IP → Firewall → " +
+                            "Filter Rules berkomentar \"remote via VPS\".",
+                        fontSize = 12.sp, color = Muted
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (localProfiles.isEmpty()) {
+                        Text(
+                            "Belum ada profil router lokal — hapus manual di WinBox " +
+                                "seperti di atas bila perlu.",
+                            fontSize = 12.sp, color = Muted
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        PanduButton(
+                            text = "Selesai", fill = CardFill, textColor = Ink,
+                            enabled = busy == null
+                        ) { routerRemovalPending = false }
+                    } else {
+                        if (localProfiles.any { it.connMethod == ConnMethod.WINBOX }) {
+                            Text(
+                                "Profil WinBox tidak bisa dipilih: hapus dari router " +
+                                    "belum bisa lewat WinBox, pakai cara manual di atas.",
+                                fontSize = 11.sp, color = Muted
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        localProfiles.forEachIndexed { index, profile ->
+                            val isWinbox = profile.connMethod == ConnMethod.WINBOX
+                            val selected = profile.id == applyTargetId
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) MikroYellow else Paper)
+                                    .border(
+                                        2.dp,
+                                        if (selected) Ink else Ink.copy(alpha = 0.4f),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .then(
+                                        if (isWinbox) Modifier else Modifier.clickable(
+                                            role = Role.RadioButton
+                                        ) { applyTargetId = profile.id }
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        profile.name, fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (selected) Color(0xFF161616) else Ink
+                                    )
+                                    Text(
+                                        "${profile.host} • " + when (profile.connMethod) {
+                                            ConnMethod.WINBOX -> "WinBox"
+                                            ConnMethod.API_SSL -> "API-SSL"
+                                            ConnMethod.API -> "API"
+                                        },
+                                        fontSize = 11.sp,
+                                        color = if (selected) Color(0xFF161616) else Muted
+                                    )
+                                }
+                                if (selected) {
+                                    FaIcon(
+                                        Fa.CHEVRON_RIGHT, size = 13.sp,
+                                        color = Color(0xFF161616)
+                                    )
+                                }
+                            }
+                            if (index < localProfiles.lastIndex) {
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        PanduButton(
+                            text = if (busy == "hapusRouter") "Menghapus…"
+                            else "Hapus dari Router Terpilih",
+                            fill = MikroYellow, textColor = Color(0xFF161616),
+                            enabled = busy == null && applyTarget != null
+                        ) { confirmRemoveRouter = true }
+                        Spacer(Modifier.height(10.dp))
+                        PanduButton(
+                            text = "Lewati", fill = CardFill, textColor = Ink,
+                            enabled = busy == null
+                        ) {
+                            reportLines.add(
+                                false to "Sisi router dilewati — interface " +
+                                    "\"${RemoteVpsRepo.L2TP_NAME}\" masih ada di router " +
+                                    "dan akan terus mencoba menyambung ke VPS."
+                            )
+                            routerRemovalPending = false
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -664,6 +911,79 @@ fun RemoteVpsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmInstall = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (confirmUninstall) {
+        AlertDialog(
+            onDismissRequest = { confirmUninstall = false },
+            title = {
+                Text("Uninstall dari VPS ${host.trim()}?", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column {
+                    Text(
+                        "MikroKu akan SSH sebagai \"$user\" lalu menghapus dari VPS: " +
+                            "layanan xl2tpd + strongSwan (dihentikan), aturan firewall " +
+                            "UDP 500/4500/1701, konfigurasi L2TP/IPsec, dan file " +
+                            "kredensial VPN. Konfigurasi dibackup dulu ke folder " +
+                            "backup-uninstall di VPS.\n\n" +
+                            "Sesudah ini router tidak bisa diakses jarak jauh lagi " +
+                            "sampai dipasang ulang, dan pasang ulang membuat " +
+                            "kredensial VPN baru.",
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PanduCheckRow(
+                        checked = removePackages,
+                        label = "Sekalian copot paket strongswan + xl2tpd " +
+                            "(ppp tidak dicopot, bisa dipakai hal lain)"
+                    ) { removePackages = it }
+                    PanduCheckRow(
+                        checked = deleteProfileOpt,
+                        label = "Hapus profil Remote di aplikasi sekalian"
+                    ) { deleteProfileOpt = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmUninstall = false
+                    runUninstall()
+                }) { Text("Uninstall", fontWeight = FontWeight.Bold, color = MikroRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUninstall = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (confirmRemoveRouter) {
+        AlertDialog(
+            onDismissRequest = { confirmRemoveRouter = false },
+            title = {
+                Text(
+                    "Hapus dari router \"${applyTarget?.name}\"?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "MikroKu menghapus interface l2tp-client " +
+                        "\"${RemoteVpsRepo.L2TP_NAME}\" dan aturan firewall filter " +
+                        "berkomentar \"remote via VPS\" dari router itu. Yang sudah " +
+                        "tidak ada dilaporkan apa adanya.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemoveRouter = false
+                    runRemoveRouter()
+                }) { Text("Hapus", fontWeight = FontWeight.Bold, color = MikroRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemoveRouter = false }) { Text("Batal") }
             }
         )
     }
@@ -708,6 +1028,12 @@ private fun stageLabel(line: String): String? = when {
     line.contains("== services ==") -> "Menyalakan layanan…"
     line.contains("== verify ==") -> "Memverifikasi pemasangan…"
     line.contains("INSTALL_OK") -> "Pemasangan selesai"
+    line.contains("== backup config ==") -> "Mem-backup konfigurasi lama…"
+    line.contains("== stop services ==") -> "Menghentikan layanan di VPS…"
+    line.contains("== remove firewall") -> "Menghapus aturan firewall VPS…"
+    line.contains("== remove config ==") -> "Menghapus konfigurasi L2TP/IPsec…"
+    line.contains("== apt remove ==") -> "Mencopot paket dari VPS…"
+    line.contains("UNINSTALL_OK") -> "Uninstall selesai"
     else -> null
 }
 
@@ -856,5 +1182,24 @@ private fun PanduField(
             }
         )
         Spacer(Modifier.height(10.dp))
+    }
+}
+
+/** Baris centang layar pandu: target sentuh ≥48dp, seluruh baris bisa diketuk. */
+@Composable
+private fun PanduCheckRow(
+    checked: Boolean,
+    label: String,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Checkbox) { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
     }
 }

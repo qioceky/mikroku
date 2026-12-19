@@ -33,6 +33,32 @@ class RemoteVpsTest {
     }
 
     @Test
+    fun penandaUninstallSukses() {
+        val markers = RemoteVpsRepo.parseUninstallMarkers(
+            listOf(
+                "== backup config ==",
+                "BACKUP_DIR=/root/backup-uninstall-l2tp-20261219120000",
+                "== verify ==",
+                "xl2tpd=inactive",
+                "strongswan-starter=inactive",
+                "ports 500/4500/1701 closed",
+                "UNINSTALL_OK"
+            )
+        )
+        assertTrue(markers.ok)
+        assertTrue(markers.backupDir == "/root/backup-uninstall-l2tp-20261219120000")
+    }
+
+    @Test
+    fun penandaUninstallBelumTuntas() {
+        val markers = RemoteVpsRepo.parseUninstallMarkers(
+            listOf("== verify ==", "PORTS STILL LISTENING", "UNINSTALL_INCOMPLETE")
+        )
+        assertFalse(markers.ok)
+        assertTrue(markers.backupDir == null)
+    }
+
+    @Test
     fun versiTersamarTanpaRahasia() {
         val masked = creds.mikrotikCommandMasked("203.0.113.10")
         assertFalse(masked.contains("psk-rahasia-123"))

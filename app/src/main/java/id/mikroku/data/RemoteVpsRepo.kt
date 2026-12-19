@@ -39,6 +39,7 @@ object RemoteVpsRepo {
     const val L2TP_NAME = "l2tp-vps"
 
     private const val SCRIPT_REMOTE_PATH = "/tmp/mikroku-install-l2tp-vps.sh"
+    private const val UNINSTALL_REMOTE_PATH = "/tmp/mikroku-uninstall-l2tp-vps.sh"
     private const val CRED_REMOTE_PATH = "/root/mikrotik-vpn-credentials.txt"
 
     /** Alamat VPS hanya boleh IP/hostname — ikut masuk perintah shell. */
@@ -92,6 +93,29 @@ object RemoteVpsRepo {
         val learnedFingerprint: String?
     )
 
+    /** Hasil uninstall: folder backup config di VPS + sidik jari baru. */
+    data class UninstallResult(
+        val backupDir: String?,
+        val learnedFingerprint: String?
+    )
+
+    /** Penanda yang diparse dari output script uninstall. */
+    data class UninstallMarkers(val ok: Boolean, val backupDir: String?)
+
+    /** Parse penanda script uninstall dari baris-baris outputnya. */
+    fun parseUninstallMarkers(lines: List<String>): UninstallMarkers {
+        var ok = false
+        var backupDir: String? = null
+        for (line in lines) {
+            val t = line.trim()
+            if (t == "UNINSTALL_OK") ok = true
+            if (t.startsWith("BACKUP_DIR=")) {
+                backupDir = t.substringAfter('=').trim().ifEmpty { null }
+            }
+        }
+        return UninstallMarkers(ok, backupDir)
+    }
+
     /** Status layanan remote di VPS; null = tidak bisa dipastikan. */
     data class VpsStatus(
         val l2tpActive: Boolean?,
@@ -128,7 +152,7 @@ object RemoteVpsRepo {
                 )
             }
             onLine("Mengunggah script pemasangan…")
-            uploadScript(ssh, scriptBytes)
+            uploadScript(ssh, scriptBytes, SCRIPT_REMOTE_PATH)
             onLine("Menjalankan pemasangan di VPS (bisa beberapa menit)…")
             val tail = mutableListOf<String>()
             var sawOk = false
@@ -272,6 +296,130 @@ object RemoteVpsRepo {
         }
     }
 
+
+    /**
+     * Uninstall server L2TP/IPsec dari VPS: kebalikan [install]. Script
+     * terbundel membackup config, menghentikan layanan, menghapus aturan
+     * firewall + config + file kredensial, dan memverifikasi layanan mati
+     * dan port tertutup. Idempoten — aman diulang. [removePackages]
+     * sekalian mencopot paket strongswan + xl2tpd (ppp tidak disentuh).
+     */
+    suspend fun uninstall(
+        host: String,
+        port: Int,
+        username: String,
+        password: String,
+        expectedFingerprint: String?,
+        scriptBytes: ByteArray,
+        removePackages: Boolean,
+        onLine: (String) -> Unit
+    ): UninstallResult = withContext(Dispatchers.IO) {
+        val cleanHost = validateHost(host)
+        val (ssh, learned) = connect(cleanHost, port, username, password, expectedFingerprint)
+        try {
+            val uid = exec(ssh, "id -u", 30).output.trim()
+            if (uid != "0") {
+                throw ApiException(
+                    "Uninstall butuh user root di VPS (user \"$username\" bukan root). " +
+                        "Isi User SSH dengan root, lalu coba lagi."
+                )
+            }
+            onLine("Mengunggah script uninstall…")
+            uploadScript(ssh, scriptBytes, UNINSTALL_REMOTE_PATH)
+            onLine("Menjalankan uninstall di VPS…")
+            val lines = mutableListOf<String>()
+            val env = if (removePackages) "REMOVE_PACKAGES=1 " else ""
+            val result = execStreaming(
+                ssh,
+                "${env}bash $UNINSTALL_REMOTE_PATH 2>&1",
+                timeoutMinutes = 15
+            ) { line ->
+                lines.add(line)
+                onLine(line)
+            }
+            val markers = parseUninstallMarkers(lines)
+            if (!markers.ok || (result.exitStatus != null && result.exitStatus != 0)) {
+                throw ApiException(
+                    "Uninstall di VPS belum tuntas. Baris terakhir dari VPS:\n" +
+                        lines.takeLast(8).joinToString("\n").ifBlank { "(tidak ada output)" } +
+                        "\nMenjalankan ulang uninstall aman — bagian yang sudah hilang dilewati."
+                )
+            }
+            UninstallResult(markers.backupDir, learned)
+        } finally {
+            try { ssh.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Hapus sisi router: interface l2tp-client [L2TP_NAME] + aturan
+     * firewall filter berkomentar "remote via VPS" lewat API biner profil
+     * lokal [profile]. Yang sudah tidak ada dilaporkan apa adanya, bukan
+     * error. Profil WinBox ditolak jujur — pemanggil mengarahkan manual.
+     */
+    suspend fun removeFromRouter(profile: RouterProfile): String {
+        if (profile.connMethod == ConnMethod.WINBOX) {
+            throw ApiException(
+                "Hapus dari router belum tersedia lewat WinBox — hapus manual di " +
+                    "WinBox: PPP → Interface → \"$L2TP_NAME\", dan IP → Firewall → " +
+                    "Filter Rules yang berkomentar \"remote via VPS\"."
+            )
+        }
+        val manager = SessionManager(profile)
+        try {
+            return manager.runNoRetry { client ->
+                suspend fun print(path: String) = withContext(Dispatchers.IO) {
+                    synchronized(client) { client.run("$path/print") }
+                }
+                val parts = mutableListOf<String>()
+                val ifaces = print("/interface/l2tp-client")
+                    .filter { it["name"] == L2TP_NAME }
+                if (ifaces.isEmpty()) {
+                    parts += "Interface \"$L2TP_NAME\" sudah tidak ada di router " +
+                        "\"${profile.name}\"."
+                } else {
+                    for (row in ifaces) {
+                        row[".id"]?.let { CrudRepo.remove(client, "/interface/l2tp-client", it) }
+                    }
+                    val left = print("/interface/l2tp-client")
+                        .any { it["name"] == L2TP_NAME }
+                    if (left) {
+                        throw ApiException(
+                            "Interface \"$L2TP_NAME\" masih ada di router " +
+                                "\"${profile.name}\" sesudah dihapus — periksa di " +
+                                "WinBox → PPP → Interface."
+                        )
+                    }
+                    parts += "Interface \"$L2TP_NAME\" dihapus dari router " +
+                        "\"${profile.name}\"."
+                }
+                val rules = print("/ip/firewall/filter")
+                    .filter { it["comment"] == "remote via VPS" }
+                if (rules.isEmpty()) {
+                    parts += "Aturan firewall \"remote via VPS\" sudah tidak ada."
+                } else {
+                    for (row in rules) {
+                        row[".id"]?.let { CrudRepo.remove(client, "/ip/firewall/filter", it) }
+                    }
+                    val left = print("/ip/firewall/filter")
+                        .any { it["comment"] == "remote via VPS" }
+                    if (left) {
+                        throw ApiException(
+                            "Aturan firewall \"remote via VPS\" masih ada di router " +
+                                "\"${profile.name}\" sesudah dihapus — periksa di " +
+                                "WinBox → IP → Firewall → Filter Rules."
+                        )
+                    }
+                    parts += "Aturan firewall \"remote via VPS\" dihapus " +
+                        "(${rules.size} aturan)."
+                }
+                parts.joinToString(" ")
+            }
+        } finally {
+            manager.close()
+        }
+    }
+
     // ---------- internal ----------
 
     private fun validateHost(host: String): String {
@@ -349,11 +497,11 @@ object RemoteVpsRepo {
         return ssh to learned
     }
 
-    private fun uploadScript(ssh: SSHClient, scriptBytes: ByteArray) {
+    private fun uploadScript(ssh: SSHClient, scriptBytes: ByteArray, remotePath: String) {
         try {
             ssh.newSFTPClient().use { sftp ->
                 val remote = sftp.open(
-                    SCRIPT_REMOTE_PATH,
+                    remotePath,
                     EnumSet.of(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)
                 )
                 try {
@@ -369,7 +517,7 @@ object RemoteVpsRepo {
             }
         } catch (e: Exception) {
             throw ApiException(
-                "Gagal mengunggah script pemasangan ke VPS — pastikan user SSH " +
+                "Gagal mengunggah script ke VPS — pastikan user SSH " +
                     "boleh menulis /tmp dan service SFTP aktif di VPS."
             )
         }
@@ -421,8 +569,7 @@ object RemoteVpsRepo {
             if (cmd.exitStatus == null) {
                 throw ApiException(
                     "Perintah di VPS tidak selesai dalam batas waktu — periksa keadaan " +
-                        "VPS, lalu coba lagi. Menjalankan ulang pemasangan aman, " +
-                        "kredensial lama dipakai ulang."
+                        "VPS, lalu coba lagi. Menjalankan ulang aman."
                 )
             }
             return ExecResult("", cmd.exitStatus)
@@ -431,7 +578,7 @@ object RemoteVpsRepo {
         } catch (e: Exception) {
             throw ApiException(
                 "Perintah di VPS terputus di tengah jalan — periksa jaringan HP " +
-                    "dan keadaan VPS, lalu coba lagi. Menjalankan ulang pemasangan aman."
+                    "dan keadaan VPS, lalu coba lagi. Menjalankan ulang aman."
             )
         } finally {
             try { session.close() } catch (_: Exception) {}
