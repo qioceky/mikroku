@@ -76,12 +76,12 @@ private val menuCategories: List<Pair<String, List<MenuItem>>> = listOf(
     "Layanan" to listOf(
         MenuItem("hotspot", Fa.WIFI, "Hotspot", "Server, user, voucher, dan sesi aktif"),
         MenuItem("kidcontrol", Fa.CHILD, "Kid Control", "Jadwal internet anak, jeda, batas kecepatan"),
-        MenuItem("pppoe", Fa.PLUG, "PPPoE", "Secret PPP + sesi aktif"),
+        MenuItem("pppoe", Fa.PLUG, "PPPoE / PPP", "Secret PPP + sesi aktif"),
         MenuItem("queue", Fa.LIST_OL, "Queue", "Simple queue + queue tree"),
         MenuItem("queuetype", Fa.LAYER_GROUP, "Tipe Antrean", "Jenis antrean: sfq, pcq, pfifo, red")
     ),
     "Sistem & Alat" to listOf(
-        MenuItem("sistem", Fa.GEAR, "Sistem", "User, scheduler, script, log, file, backup"),
+        MenuItem("sistem", Fa.GEAR, "Sistem", "Identitas, file, backup, log, user, grup, paket, scheduler, script"),
         MenuItem("logging", Fa.FILE_LINES, "Aturan Logging", "Action + rule pencatatan log (isi log: Sistem → Log)"),
         MenuItem("tools", Fa.WRENCH, "Alat", "Ping, traceroute, bandwidth test, WoL"),
         MenuItem("konsol", Fa.TERMINAL, "Konsol API", "Jalankan perintah API mentah"),
@@ -393,9 +393,9 @@ private fun dhcpServerForm(existing: id.mikroku.data.DhcpServerEntry?): CrudForm
             CrudField("interface", "Interface", existing?.iface ?: "", required = true,
                 hint = "mis. bridge1, ether2"),
             CrudField("address-pool", "Address Pool", existing?.addressPool ?: "",
-                hint = "kosong = pool default"),
+                hint = "kosong = pool bawaan"),
             CrudField("lease-time", "Lease Time", existing?.leaseTime ?: "",
-                hint = "mis. 1d, 10m — kosong = default router")
+                hint = "mis. 1d, 10m — kosong = bawaan router")
         ),
         submit = { client, v ->
             if (edit) {
@@ -772,7 +772,7 @@ private fun LoggingScreen(manager: SessionManager, onBack: () -> Unit) {
         return
     }
     Column {
-        SectionHeader("Logging", onBack) { tick++ }
+        SectionHeader("Aturan Logging", onBack) { tick++ }
         Spacer(Modifier.height(10.dp))
         KindChips(
             options = listOf("action" to "Action", "rule" to "Rule"),
@@ -1330,14 +1330,14 @@ fun SmallButton(
 private fun dnsStaticForm(existing: id.mikroku.data.DnsStaticEntry?): CrudFormSpec {
     val edit = existing != null
     return CrudFormSpec(
-        title = if (edit) "Ubah DNS Static" else "Tambah DNS Static",
+        title = if (edit) "Ubah DNS Statis" else "Tambah DNS Statis",
         isEdit = edit,
         fields = listOf(
             CrudField("name", "Nama Host", existing?.name ?: "", required = true,
                 hint = "mis. server.lan"),
             CrudField("address", "Alamat IP", existing?.address ?: "", required = true),
             CrudField("ttl", "TTL", existing?.ttl ?: "",
-                hint = "mis. 1d atau 86400 — kosong = default router")
+                hint = "mis. 1d atau 86400 — kosong = bawaan router")
         ),
         submit = { client, v ->
             if (edit) {
@@ -1456,7 +1456,7 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
                     }
                 }
                 item {
-                    Text("DNS Static (${d.staticEntries.size})", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Text("DNS Statis (${d.staticEntries.size})", fontWeight = FontWeight.Black, fontSize = 14.sp)
                 }
                 item {
                     NeoButton("+ Tambah Entri Statis", fill = CardFill) { form = dnsStaticForm(null) }
@@ -1494,7 +1494,7 @@ private fun DnsScreen(manager: SessionManager, onBack: () -> Unit) {
                                 ConfirmActionButton("Hapus", run = {
                                     manager.runWrite(
                                         api = { CrudRepo.remove(it, "/ip/dns/static", e.id) },
-                                        winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 14, 1, e.id, "entri DNS static") }
+                                        winbox = { id.mikroku.data.WinboxWrite.removeEntry(it, 14, 1, e.id, "entri DNS statis") }
                                     )
                                 }, onDone = { tick++ })
                             }

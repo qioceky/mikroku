@@ -434,7 +434,7 @@ object AdvancedRepo {
             val currentCert = (svc["certificate"] ?: "none").ifBlank { "none" }
             val certAda = client.run("/certificate/print").any { it["name"] == certName }
             if (currentCert == "none" && !certAda) {
-                return@synchronized "API-SSL sudah dalam keadaan default (certificate=none, " +
+                return@synchronized "API-SSL sudah dalam keadaan bawaan (certificate=none, " +
                     "tidak ada sertifikat 'mikroku-api') — tidak ada yang diubah."
             }
             // Lepas sertifikat dari service DULU — sertifikat yang sedang
@@ -451,11 +451,11 @@ object AdvancedRepo {
             }
             val after = client.run("/ip/service/print").firstOrNull { it["name"] == "api-ssl" }
             if ((after?.get("certificate") ?: "none") != "none") {
-                throw ApiException("Gagal mengembalikan api-ssl ke default")
+                throw ApiException("Gagal mengembalikan api-ssl ke bawaan")
             }
-            "API-SSL dikembalikan ke default: service api-ssl sekarang certificate=none" +
+            "API-SSL dikembalikan ke bawaan: service api-ssl sekarang certificate=none" +
                 (if (removed) ", sertifikat 'mikroku-api' dihapus dari router" else "") +
-                ". Dalam keadaan default ini koneksi 8729 TIDAK bisa dipakai (bawaan " +
+                ". Dalam keadaan bawaan ini koneksi 8729 TIDAK bisa dipakai (bawaan " +
                 "pabrik) — koneksi 8728 tetap normal. Siapkan lagi kapan pun lewat " +
                 "tombol Siapkan API-SSL."
         } }

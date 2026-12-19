@@ -161,7 +161,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         if (locked) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Terlalu banyak percobaan — tunggu ${(lockUntil - nowMs + 999) / 1000} dtk.",
+                "Terlalu banyak percobaan — tunggu ${(lockUntil - nowMs + 999) / 1000} detik.",
                 color = MikroRed, fontWeight = FontWeight.Bold, fontSize = 13.sp
             )
         } else error?.let {

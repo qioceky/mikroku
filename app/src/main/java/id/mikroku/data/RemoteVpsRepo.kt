@@ -278,7 +278,7 @@ object RemoteVpsRepo {
         val clean = host.trim()
         if (clean.isEmpty() || !HOST_PATTERN.matches(clean)) {
             throw ApiException(
-                "Alamat VPS tidak valid — isi IP publik atau hostname VPS saja " +
+                "Alamat VPS tidak valid — isi IP publik atau nama host VPS saja " +
                     "(tanpa spasi dan tanpa awalan http)."
             )
         }
@@ -315,7 +315,7 @@ object RemoteVpsRepo {
                         mismatchMessage =
                             "Sidik jari SSH VPS BERUBAH (tersimpan: $expectedFingerprint, sekarang: $fp). " +
                                 "Sambungan ditolak demi keamanan — bila VPS memang diganti atau " +
-                                "diinstal ulang, hapus sidik jari di profil router Remote (menu Ubah)."
+                                "diinstal ulang, hapus sidik jari di profil router Remote (tombol Ubah)."
                         false
                     }
                 }

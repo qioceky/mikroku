@@ -88,7 +88,7 @@ object SshTunnel {
                         mismatchMessage =
                             "Sidik jari SSH VPS BERUBAH (tersimpan: $expected, sekarang: $fp). " +
                                 "Sambungan ditolak demi keamanan — bila VPS memang diganti atau " +
-                                "diinstal ulang, hapus sidik jari di profil router (menu Ubah)."
+                                "diinstal ulang, hapus sidik jari di profil router (tombol Ubah)."
                         false
                     }
                 }

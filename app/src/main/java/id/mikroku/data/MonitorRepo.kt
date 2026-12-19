@@ -109,7 +109,7 @@ object MonitorRepo {
         val msg = e.message ?: ""
         if (e is ApiTrapException ||
             msg.contains("Sidik jari", ignoreCase = true) ||
-            msg.contains("username/password salah", ignoreCase = true) ||
+            msg.contains("user/password router salah", ignoreCase = true) ||
             msg.contains("periksa user/password", ignoreCase = true)
         ) return e
         return ApiException(

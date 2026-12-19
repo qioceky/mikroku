@@ -860,7 +860,7 @@ fun QuickSetScreen(manager: SessionManager, onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             "Penyiapan cepat router sebagai AP rumahan (gateway): bridge LAN, WiFi + password, " +
-                "DHCP server, dan NAT — dalam sekali tekan.",
+                "DHCP server, dan NAT — dalam sekali ketuk.",
             color = Muted, fontSize = 12.sp
         )
         Spacer(Modifier.height(10.dp))
@@ -936,7 +936,7 @@ private fun SecurityProfileCard(
     var showKey by remember(e.id) { mutableStateOf(false) }
     NeoCard {
         Text(
-            e.name + if (e.isDefault) " (default)" else "",
+            e.name + if (e.isDefault) " (bawaan)" else "",
             fontWeight = FontWeight.Black, fontSize = 15.sp
         )
         val meta = buildString {

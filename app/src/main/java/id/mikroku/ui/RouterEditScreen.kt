@@ -229,7 +229,7 @@ fun RouterEditScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "Pindai dari MikroKu di HP lain (tab MASUK → Isi dari QR). " +
-                                "QR berisi nama, alamat, port, dan username — " +
+                                "QR berisi nama, alamat, port, dan user router — " +
                                 "password TIDAK pernah ikut.",
                             fontSize = 12.sp
                         )
@@ -277,7 +277,7 @@ fun RouterEditScreen(
             NeoButton(if (testing) "Menguji…" else "Tes Koneksi", Modifier.weight(1f), fill = CardFill, enabled = !testing) {
                 val profile = buildProfile()
                 if (profile == null) {
-                    status = "Lengkapi nama, host, port, username (dan alamat/user VPS bila Remote via SSH aktif)."
+                    status = "Lengkapi nama, alamat, port, dan user router (dan alamat/user VPS bila Remote via SSH aktif)."
                     return@NeoButton
                 }
                 testing = true
@@ -295,7 +295,7 @@ fun RouterEditScreen(
             NeoButton("Simpan", Modifier.weight(1f)) {
                 val profile = buildProfile()
                 if (profile == null) {
-                    status = "Lengkapi nama, host, port, username (dan alamat/user VPS bila Remote via SSH aktif)."
+                    status = "Lengkapi nama, alamat, port, dan user router (dan alamat/user VPS bila Remote via SSH aktif)."
                 } else onSave(profile)
             }
         }

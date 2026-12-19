@@ -171,7 +171,7 @@ fun HomeScreen(
             return null
         }
         if (username.isBlank()) {
-            formError = "Isi username dulu."
+            formError = "Isi User router dulu."
             return null
         }
         if (sshTunnel && sshHost.isBlank()) {
@@ -337,7 +337,7 @@ fun HomeScreen(
                 onPick = { d ->
                     address = d.ipAddress
                     formError = null
-                    savedNote = "Router \"${d.identity}\" dipilih — isi username & password, lalu Sambungkan."
+                    savedNote = "Router \"${d.identity}\" dipilih — isi User router & Password router, lalu Sambungkan."
                     tab = 0
                 }
             )
@@ -502,7 +502,7 @@ private fun LoginForm(
             )
             Spacer(Modifier.height(8.dp))
             FormField("Alamat VPS") {
-                NeoField(sshHost, onSshHost, Fa.SERVER, placeholder = "IP / host VPS")
+                NeoField(sshHost, onSshHost, Fa.SERVER, placeholder = "203.0.113.10")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -609,7 +609,7 @@ private fun SavedTab(
             NeoCard {
                 Text("Belum ada router tersimpan", fontWeight = FontWeight.Black, fontSize = 16.sp)
                 Spacer(Modifier.height(4.dp))
-                Text("Isi form di tab MASUK lalu ketuk SIMPAN, atau pilih router dari tab DITEMUKAN.", color = Muted, fontSize = 13.sp)
+                Text("Isi form di tab MASUK lalu ketuk Simpan, atau pilih router dari tab DITEMUKAN.", color = Muted, fontSize = 13.sp)
             }
             Spacer(Modifier.height(12.dp))
             NeoButton("Ke Form Masuk") { onGoLogin() }

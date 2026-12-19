@@ -110,7 +110,7 @@ object KidControlRepo {
             try {
                 client.runCommand("/ip/kid-control/pause", *args.toTypedArray())
             } catch (e: Exception) {
-                throw ApiException("Perintah pause ditolak router: ${e.message}")
+                throw ApiException("Perintah jeda ditolak router: ${e.message}")
             }
         } }
 

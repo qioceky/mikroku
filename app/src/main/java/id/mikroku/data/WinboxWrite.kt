@@ -1260,7 +1260,7 @@ object WinboxWrite {
                 parseDurationSeconds(it.trim())
             }
             if (ttl != null) fields += M2Codec.encU32(0x000004, ttl)
-            addRow(client, 14, 1, fields, "entri DNS static") {
+            addRow(client, 14, 1, fields, "entri DNS statis") {
                 it.str(0x000001) == name && it.long(0x000005) == addr
             }
         } }
@@ -1285,7 +1285,7 @@ object WinboxWrite {
                 fields += M2Codec.encU32(0x000004, ttl!!)
             }
             if (fields.isEmpty()) return@synchronized
-            setFields(client, 14, 1, rowId(id), fields, "entri DNS static") { r ->
+            setFields(client, 14, 1, rowId(id), fields, "entri DNS statis") { r ->
                 (name == null || r.str(0x000001) == name) &&
                     (addr == null || r.long(0x000005) == addr) &&
                     (ttl == null || r.long(0x000004) == ttl)

@@ -691,7 +691,7 @@ private fun sftpFriendlyError(e: Exception): String {
     return when {
         raw.contains("auth", ignoreCase = true) ||
             raw.contains("password", ignoreCase = true) ->
-            "Login SSH ditolak — periksa username/password; grup user perlu policy ssh + ftp " +
+            "Login SSH ditolak — periksa user/password router; grup user perlu policy ssh + ftp " +
                 "(grup full bawaan sudah termasuk)."
         raw.contains("permission", ignoreCase = true) ||
             raw.contains("denied", ignoreCase = true) ->
@@ -822,7 +822,7 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
         NeoCard {
             Text(
                 "Unduh/unggah berjalan lewat SFTP (service SSH router, port 22) dengan " +
-                    "username & password yang sama. Grup user perlu policy ssh + ftp.",
+                    "user & password router yang sama. Grup user perlu policy ssh + ftp.",
                 fontWeight = FontWeight.Bold, fontSize = 12.sp
             )
         }
@@ -906,7 +906,7 @@ private fun FilesSection(manager: SessionManager, tick: Int, onChanged: () -> Un
             val children = folderChildren(list, currentPath)
             if (children.isEmpty()) {
                 Text(
-                    if (currentPath.isEmpty()) "Belum ada file." else "Folder ini kosong.",
+                    if (currentPath.isEmpty()) "Belum ada file." else "Belum ada file di folder ini.",
                     color = Muted, fontWeight = FontWeight.Bold
                 )
             }
@@ -1017,7 +1017,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                 val u = update
                 if (u == null) {
                     Text(
-                        "Status update tidak terbaca dari router.",
+                        "Status pembaruan tidak terbaca dari router.",
                         color = Muted, fontSize = 12.sp
                     )
                 } else {
@@ -1035,7 +1035,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                 }
                 Spacer(Modifier.height(8.dp))
                 NeoButton(
-                    if (busy) "Memproses…" else "Cek Update",
+                    if (busy) "Memproses…" else "Cek Pembaruan",
                     fill = CardFill, enabled = !busy
                 ) {
                     busy = true
@@ -1045,7 +1045,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                             val fresh = manager.runNoRetry { SystemRepo.checkForUpdates(it) }
                             if (fresh != null) update = fresh
                             msg = when {
-                                fresh == null -> "Status update tidak terbaca."
+                                fresh == null -> "Status pembaruan tidak terbaca."
                                 fresh.updateAvailable ->
                                     "Ada versi baru: ${fresh.latestVersion} (terpasang ${fresh.installedVersion})."
                                 fresh.latestVersion.isNotBlank() ->
@@ -1055,7 +1055,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                             localTick++
                         } catch (e: Exception) {
                             msg = friendlyError(e) +
-                                " (cek update butuh internet + DNS yang jalan di router)"
+                                " (cek pembaruan butuh internet + DNS yang jalan di router)"
                         }
                         busy = false
                     }
@@ -1071,7 +1071,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                         scope.launch {
                             try {
                                 manager.runNoRetry { SystemRepo.downloadUpdate(it) }
-                                msg = "Paket update terunduh ke router. Pasang kapan pun " +
+                                msg = "Paket pembaruan terunduh ke router. Pasang kapan pun " +
                                     "dengan tombol Pasang — router akan reboot saat pemasangan."
                             } catch (e: Exception) {
                                 msg = friendlyError(e)
@@ -1082,12 +1082,12 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                     Spacer(Modifier.height(8.dp))
                     if (!confirmInstall) {
                         NeoButton(
-                            "Pasang Update & Reboot",
+                            "Pasang Pembaruan & Reboot",
                             fill = MikroRed, textColor = Color.White, enabled = !busy
                         ) { confirmInstall = true }
                     } else {
                         Text(
-                            "Yakin pasang update sekarang? Router akan mengunduh lalu " +
+                            "Yakin pasang pembaruan sekarang? Router akan mengunduh lalu " +
                                 "REBOOT — semua koneksi putus sampai router menyala lagi " +
                                 "dengan versi baru.",
                             fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MikroRed
@@ -1110,7 +1110,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                                         // Router biasanya langsung reboot — koneksi putus di tengah jalan itu wajar.
                                     }
                                     msg = "Perintah pasang terkirim — router akan reboot dan " +
-                                        "memasang update. Tunggu beberapa menit, lalu sambung lagi " +
+                                        "memasang pembaruan. Tunggu beberapa menit, lalu sambung lagi " +
                                         "dan cek versi di Dashboard."
                                     busy = false
                                 }
@@ -1128,11 +1128,11 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                         color = Muted, fontSize = 11.sp
                     )
                     Text("Firmware sekarang: ${b.currentFirmware.ifBlank { "-" }}", fontSize = 12.sp)
-                    Text("Firmware upgrade: ${b.upgradeFirmware.ifBlank { "-" }}", fontSize = 12.sp)
+                    Text("Pembaruan firmware: ${b.upgradeFirmware.ifBlank { "-" }}", fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))
                     if (b.updateAvailable) {
                         if (!confirmFw) {
-                            NeoButton("Upgrade RouterBOOT", fill = CardFill, enabled = !busy) {
+                            NeoButton("Perbarui RouterBOOT", fill = CardFill, enabled = !busy) {
                                 confirmFw = true
                             }
                         } else {
@@ -1141,7 +1141,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                                     confirmFw = false
                                 }
                                 NeoButton(
-                                    "Ya, Upgrade", Modifier.weight(1f),
+                                    "Ya, Perbarui", Modifier.weight(1f),
                                     fill = MikroRed, textColor = Color.White
                                 ) {
                                     confirmFw = false
@@ -1149,7 +1149,7 @@ private fun UpdateSection(manager: SessionManager, tick: Int) {
                                     scope.launch {
                                         try {
                                             manager.runNoRetry { SystemRepo.upgradeRouterboard(it) }
-                                            msg = "RouterBOOT ditandai untuk upgrade — REBOOT " +
+                                            msg = "RouterBOOT ditandai untuk diperbarui — REBOOT " +
                                                 "router agar firmware baru diterapkan (tombol " +
                                                 "Reboot ada di Dashboard)."
                                             localTick++

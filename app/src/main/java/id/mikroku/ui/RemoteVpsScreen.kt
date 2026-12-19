@@ -130,7 +130,7 @@ fun RemoteVpsScreen(
 
     fun validateForm(): Boolean {
         error = when {
-            host.isBlank() -> "Isi alamat VPS dulu (IP publik atau hostname)."
+            host.isBlank() -> "Isi alamat VPS dulu (IP publik atau nama host)."
             port.toIntOrNull() == null || port.toInt() !in 1..65535 ->
                 "Port SSH tidak valid — isi angka 1–65535 (bawaan 22)."
             user.isBlank() -> "Isi user SSH dulu (pemasangan butuh root)."
@@ -165,7 +165,7 @@ fun RemoteVpsScreen(
             "Profil \"Remote via VPS\" dibuat di tab TERSIMPAN (WinBox ke " +
                 "${RemoteVpsRepo.ROUTER_TUNNEL_IP} lewat SSH). " +
                 if (profile.password.isBlank()) {
-                    "Password router belum terisi — isi lewat menu Ubah pada profil itu."
+                    "Password router belum terisi — isi lewat tombol Ubah pada profil itu di tab TERSIMPAN."
                 } else {
                     "Kredensial router diambil dari profil \"${applyTarget?.name}\"."
                 }
@@ -270,7 +270,7 @@ fun RemoteVpsScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "MikroKu memasang server L2TP/IPsec di VPS lewat SSH. MikroTik " +
-                        "RouterOS v6 menelepon keluar ke VPS (boleh di belakang NAT/CGNAT) " +
+                        "RouterOS v6 menyambung keluar ke VPS (boleh di belakang NAT/CGNAT) " +
                         "dan mendapat IP tunnel tetap ${RemoteVpsRepo.ROUTER_TUNNEL_IP}. " +
                         "Sesudah itu profil Remote via SSH menjangkau router dari jaringan " +
                         "mana pun, tanpa membuka port WinBox ke internet.",
@@ -288,7 +288,7 @@ fun RemoteVpsScreen(
                 Text(
                     "• Butuh VPS Ubuntu/Debian dengan akses root SSH.\n" +
                         "• Buka port UDP 500 dan 4500 di firewall cloud VPS.\n" +
-                        "• Konfigurasi VPN lama di VPS ditimpa (dicadangkan otomatis " +
+                        "• Konfigurasi VPN lama di VPS ditimpa (di-backup otomatis " +
                         "ke folder backup di VPS).\n" +
                         "• Satu MikroTik per VPS, khusus RouterOS v6.",
                     fontSize = 12.sp, color = Color(0xFF161616)
@@ -412,7 +412,7 @@ fun RemoteVpsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            if (infoExpanded) "Tutup" else "Buka",
+                            if (infoExpanded) "Sembunyikan" else "Tampilkan",
                             fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Muted
                         )
                     }
@@ -561,7 +561,7 @@ fun RemoteVpsScreen(
                     Spacer(Modifier.height(8.dp))
                     if (localProfiles.isEmpty()) {
                         Text(
-                            "Belum ada profil router lokal — pakai tombol Salin di atas, " +
+                            "Belum ada profil router lokal — pakai tombol Salin Perintah di atas, " +
                                 "lalu tempel perintahnya di WinBox → New Terminal.",
                             fontSize = 12.sp, color = Muted
                         )
@@ -569,7 +569,7 @@ fun RemoteVpsScreen(
                         if (localProfiles.any { it.connMethod == ConnMethod.WINBOX }) {
                             Text(
                                 "Profil WinBox tidak bisa dipilih: terapkan langsung " +
-                                    "belum bisa lewat WinBox, pakai Salin perintah di atas.",
+                                    "belum bisa lewat WinBox, pakai tombol Salin Perintah di atas.",
                                 fontSize = 11.sp, color = Muted
                             )
                             Spacer(Modifier.height(8.dp))
@@ -650,7 +650,7 @@ fun RemoteVpsScreen(
                 Text(
                     "MikroKu akan SSH sebagai \"$user\", mengunggah script pemasangan, " +
                         "lalu menjalankannya sebagai root: memasang strongSwan + xl2tpd, " +
-                        "menulis konfigurasi L2TP/IPsec (konfigurasi VPN lama dicadangkan " +
+                        "menulis konfigurasi L2TP/IPsec (konfigurasi VPN lama di-backup " +
                         "otomatis), dan membuka UDP 500/4500 di firewall VPS. " +
                         "Kredensial VPN digenerate di VPS dan hanya dibaca MikroKu sesudahnya.",
                     fontSize = 13.sp
@@ -681,7 +681,7 @@ fun RemoteVpsScreen(
                 Text(
                     "MikroKu menambahkan interface l2tp-client \"${RemoteVpsRepo.L2TP_NAME}\" " +
                         "yang menyambung ke VPS ${host.trim()}. Bila interface itu sudah ada, " +
-                        "tidak dibuat ulang. Router akan mulai menelepon ke VPS sesudahnya.",
+                        "tidak dibuat ulang. Router akan mulai menyambung ke VPS sesudahnya.",
                     fontSize = 13.sp
                 )
             },
@@ -702,7 +702,7 @@ fun RemoteVpsScreen(
 private fun stageLabel(line: String): String? = when {
     line.contains("== apt install ==") -> "Memasang paket di VPS…"
     line.contains("== credentials ==") -> "Menyiapkan kredensial VPN…"
-    line.contains("== backup") -> "Mencadangkan konfigurasi lama…"
+    line.contains("== backup") -> "Mem-backup konfigurasi lama…"
     line.contains("== write config ==") -> "Menulis konfigurasi L2TP/IPsec…"
     line.contains("== firewall") -> "Menyiapkan firewall VPS…"
     line.contains("== services ==") -> "Menyalakan layanan…"

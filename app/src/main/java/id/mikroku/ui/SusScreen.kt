@@ -57,7 +57,7 @@ fun SusScreen(manager: SessionManager, onBack: () -> Unit) {
     }
 
     Column {
-        SectionHeader("SUS — Cek Router Terkompromi", onBack) { tick++; if (scanned) scan() }
+        SectionHeader("SUS — Cek Kompromi", onBack) { tick++; if (scanned) scan() }
         Spacer(Modifier.height(10.dp))
         Column(Modifier.verticalScroll(rememberScrollState())) {
             NeoCard(fill = MikroYellow) {
@@ -98,7 +98,7 @@ fun SusScreen(manager: SessionManager, onBack: () -> Unit) {
                         )
                         Text(
                             "Pemeriksaan heuristik bersih. Ini bukan jaminan 100% — " +
-                                "tetap jaga password & update RouterOS.",
+                                "tetap jaga password & pembaruan RouterOS.",
                             color = Muted, fontSize = 12.sp
                         )
                     }

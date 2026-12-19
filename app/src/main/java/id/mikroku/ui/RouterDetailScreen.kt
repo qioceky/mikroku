@@ -542,10 +542,10 @@ private fun InterfacesTab(manager: SessionManager) {
 
 /** Ubah pesan error teknis menjadi Bahasa Indonesia yang ramah. */
 fun friendlyError(e: Exception): String {
-    val raw = e.message ?: return "Terjadi kesalahan tak dikenal"
+    val raw = e.message ?: return "Terjadi kesalahan tak dikenal."
     if (raw.contains("not enough permissions", ignoreCase = true)) {
         return "Izin kurang: user API ini tidak punya policy yang dibutuhkan (write/test). " +
-            "Untuk fitur ubah data & tools, buat user dengan policy read,write,api,test."
+            "Untuk fitur ubah data dan menu Alat, buat user dengan policy read, write, api, test."
     }
     if (e is ApiTrapException) return e.trapMessage
     val msg = raw
@@ -559,28 +559,28 @@ fun friendlyError(e: Exception): String {
     // dan nama service-nya harus sampai ke pengguna apa adanya.
     if (msg.contains("service api-ssl", ignoreCase = true) ||
         msg.contains("Siapkan API-SSL", ignoreCase = true) ||
-        msg.contains("api-ssl ke default", ignoreCase = true)) return msg
+        msg.contains("api-ssl ke bawaan", ignoreCase = true)) return msg
     if (msg.contains("SSL", ignoreCase = true) || msg.contains("handshake", ignoreCase = true)) {
-        return "Jabat tangan TLS (API-SSL) ditolak router. Sambung lewat API 8728, lalu " +
+        return "Koneksi TLS (API-SSL) ditolak router. Sambung lewat API 8728, lalu " +
             "jalankan Menu → Alat → Siapkan API-SSL (memasang sertifikat + memulai ulang " +
             "service-nya), kemudian sambung ulang via 8729. Bila masih gagal setelah itu, " +
-            "kirim screenshot-nya — jangan menyerah dulu."
+            "kirim screenshot-nya."
     }
     return when {
         msg.contains("Broken pipe", ignoreCase = true) ||
             msg.contains("Connection reset", ignoreCase = true) ||
             msg.contains("Koneksi terputus", ignoreCase = true) ||
             msg.contains("Koneksi ditutup", ignoreCase = true) ->
-            "Koneksi ke router terputus"
+            "Koneksi ke router terputus."
         // Timeout WinBox membawa [pid,handler] — berguna untuk diagnosis,
         // jadi tampilkan apa adanya (audit v1.8.4, C4).
         msg.contains("WinBox [", ignoreCase = true) -> msg
         msg.contains("timed out", ignoreCase = true) ||
             msg.contains("timeout", ignoreCase = true) ->
-            "Router tidak merespons (timeout)"
+            "Router tidak merespons (timeout)."
         msg.contains("failed to connect", ignoreCase = true) ||
             msg.contains("Connection refused", ignoreCase = true) ->
-            "Tidak bisa menjangkau router — periksa WiFi dan service API"
+            "Tidak bisa menjangkau router — periksa WiFi dan service API."
         else -> msg
     }
 }

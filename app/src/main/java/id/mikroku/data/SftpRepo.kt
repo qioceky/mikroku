@@ -90,7 +90,7 @@ object SftpRepo {
                         mismatchMessage =
                             "Sidik jari SSH router BERUBAH (tersimpan: $expected, sekarang: $fp). " +
                                 "Transfer ditolak demi keamanan — bila router memang diganti atau " +
-                                "diinstal ulang, hapus sidik jari SSH di profil router (menu Ubah)."
+                                "diinstal ulang, hapus sidik jari SSH di profil router (tombol Ubah)."
                         false
                     }
                 }

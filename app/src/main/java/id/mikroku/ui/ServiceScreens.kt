@@ -183,7 +183,7 @@ private fun hotspotUserForm(
                 skipBlankOnEdit = true, isPassword = true),
             CrudField(
                 "profile", "Profil", existing?.profile ?: "",
-                hint = "kosong = profil default — atau ketuk profil di bawah",
+                hint = "kosong = profil bawaan — atau ketuk profil di bawah",
                 options = profileNames
             ),
             CrudField("comment", "Komentar", existing?.comment ?: "")
@@ -468,7 +468,7 @@ private fun VoucherSection(manager: SessionManager) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NeoButton(if (copied) "Tersalin ✓" else "Salin", Modifier.weight(1f), fill = CardFill) {
+                    NeoButton(if (copied) "Tersalin" else "Salin", Modifier.weight(1f), fill = CardFill) {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("voucher", result.joinToString("\n")))
                         copied = true
@@ -501,7 +501,7 @@ private fun pppSecretForm(existing: PppSecretEntry?): CrudFormSpec {
                 skipBlankOnEdit = true, isPassword = true),
             CrudField("service", "Service", existing?.service ?: "any",
                 options = listOf("any", "pppoe", "pptp", "l2tp", "sstp", "ovpn")),
-            CrudField("profile", "Profil", existing?.profile ?: "", hint = "kosong = profil default"),
+            CrudField("profile", "Profil", existing?.profile ?: "", hint = "kosong = profil bawaan"),
             CrudField("remote-address", "Remote Address", existing?.remoteAddress ?: "",
                 hint = "IP tetap untuk user ini (opsional)"),
             CrudField("comment", "Komentar", existing?.comment ?: "")
@@ -938,7 +938,7 @@ private fun PingTracerouteCard(manager: SessionManager) {
             { target = it },
             Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Alamat tujuan (IP / hostname)") }
+            label = { Text("Alamat tujuan (IP / nama host)") }
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

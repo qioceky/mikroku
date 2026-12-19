@@ -291,7 +291,7 @@ object EcSrp5 {
         val serverResp = readFully(input, serverLen)
         val expected = sha256(j + clientCc + z)
         if (!serverResp.contentEquals(expected)) {
-            throw ApiException("Login WinBox gagal — username/password salah")
+            throw ApiException("Login WinBox gagal — user/password router salah")
         }
         return genStreamKeys(secret)
     }

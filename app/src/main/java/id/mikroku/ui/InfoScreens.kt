@@ -59,7 +59,7 @@ fun GuideScreen(onBack: () -> Unit) {
         )
         StepCard(
             "3", "Buat user khusus untuk MikroKu",
-            "Di WinBox → System → Users, buat grup baru dengan policy: read + winbox + api (tambah write hanya bila nanti memakai fitur ubah). " +
+            "Di WinBox → System → Users, buat grup baru dengan policy: read + winbox + api (tambah write untuk fitur ubah, test untuk menu Alat). " +
                 "Lalu buat user baru di grup itu dengan password kuat. Jangan pakai user admin utama untuk aplikasi."
         )
         StepCard(
@@ -184,7 +184,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text(log.take(1200), fontSize = 11.sp, color = Muted)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NeoButton(if (copied) "Tersalin ✓" else "Salin Log", Modifier.weight(1f)) {
+                    NeoButton(if (copied) "Tersalin" else "Salin Log", Modifier.weight(1f)) {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("MikroKu crash log", log))
                         copied = true
@@ -222,7 +222,7 @@ private fun AppLockCard() {
             fontSize = 13.sp
         )
         Text(
-            "PIN hanya disimpan sebagai hash bergaram di HP. Lupa PIN = " +
+            "PIN hanya disimpan sebagai hash di HP. Lupa PIN = " +
                 "kunci tidak bisa dibuka dari dalam aplikasi; jaga baik-baik.",
             color = Muted, fontSize = 12.sp
         )
